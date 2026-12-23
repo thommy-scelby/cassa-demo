@@ -10,6 +10,7 @@
   <header class="top">
     <h1>🧾 Cassa Demo</h1>
     <span class="badge" id="mode-badge">DEMO · nessun pagamento reale</span>
+    <button id="btn-settings" class="hdr-btn" type="button">⚙️ Impostazioni</button>
   </header>
 
   <main class="layout">
@@ -35,7 +36,7 @@
     </section>
 
     <aside class="panel" aria-labelledby="h-pos">
-      <h2 id="h-pos">Terminale POS <small>(simulato)</small></h2>
+      <h2 id="h-pos">Terminale POS <small id="pos-title-mode">(simulato)</small></h2>
       <label>Collegamento POS
         <select id="pos-mode">
           <option value="sim">Simulatore (demo)</option>
@@ -79,12 +80,11 @@
     </table>
   </section>
 
-  <section class="panel config" aria-labelledby="h-config">
-    <div class="sales-head">
-      <h2 id="h-config">Configurazione Klearly</h2>
-      <div id="cfg-status" class="muted"></div>
-    </div>
-    <form id="cfg-form" class="cfg-grid" autocomplete="off" novalidate>
+  <!-- Impostazioni Klearly -->
+  <dialog id="dlg-settings">
+    <form id="cfg-form" class="settings" autocomplete="off" novalidate>
+      <h2>⚙️ Impostazioni Klearly</h2>
+      <p id="cfg-status" class="muted"></p>
       <label>X-Merchant-Token
         <span class="with-btn">
           <input id="cfg-token" type="password" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Token inviato nell'header di ogni chiamata">
@@ -100,19 +100,15 @@
         <select id="cfg-devices" hidden aria-label="Terminali dell'account"></select>
         <small id="err-terminal" class="err"></small>
       </label>
-      <label class="wide">URL proxy (opzionale, per il CORS)
-        <input id="cfg-proxy" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="https://nome.account.workers.dev">
-        <small id="err-proxy" class="err"></small>
-      </label>
+      <p class="muted small-note">Token e Terminal ID vengono salvati su questo browser e non sono mai nel codice o nel repository. Non usarli su computer condivisi.</p>
       <div class="cfg-actions">
-        <label class="check"><input id="cfg-remember" type="checkbox"> Ricorda su questo browser</label>
-        <button type="submit" class="primary">Salva</button>
         <button type="button" id="cfg-clear" class="ghost">Cancella</button>
+        <span class="spacer"></span>
+        <button type="button" id="cfg-close" class="ghost">Chiudi</button>
+        <button type="submit" class="primary">Salva</button>
       </div>
     </form>
-    <p class="muted small-note">Il token resta solo nel tuo browser e non viene mai scritto nel codice o nel repository.
-      Senza "Ricorda" si cancella alla chiusura della scheda. Non usarlo su computer condivisi.</p>
-  </section>
+  </dialog>
 
   <!-- Finestra pagamento carta -->
   <dialog id="dlg-pay">

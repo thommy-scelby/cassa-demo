@@ -162,6 +162,7 @@ async function startCardPayment() {
   const transactionId = "TX" + Date.now();
   $("term-amount").textContent = eur(amountCents);
   $("pay-abort").hidden = false;
+  $("pay-abort").disabled = false;
   $("pay-retry").hidden = true;
   $("pay-close").hidden = true;
   if (!dlg.open) dlg.showModal();
@@ -203,7 +204,11 @@ async function startCardPayment() {
 $("btn-card").addEventListener("click", startCardPayment);
 $("pay-retry").addEventListener("click", startCardPayment);
 $("pay-close").addEventListener("click", () => dlg.close());
-$("pay-abort").addEventListener("click", () => client.abort());
+$("pay-abort").addEventListener("click", () => {
+  $("pay-abort").disabled = true;
+  setTerminal({ icon: "⏳", msg: "Annullamento in corso…", pulse: true });
+  client.abort();
+});
 dlg.addEventListener("cancel", (e) => { if (paying) e.preventDefault(); }); // Esc non chiude durante il pagamento
 
 // ---------- Ricevuta ----------
@@ -249,32 +254,42 @@ $("btn-reset").addEventListener("click", () => {
 renderCart();
 renderSales();
 
-// ---------- Configurazione Klearly (X-Merchant-Token + Terminal ID) ----------
-// `klearly` è lo stato letto dalle future chiamate API (token negli header, terminale per lo scambio importo).
-const { settings: initial, remembered } = loadSettings();
-export const klearly = { ...initial };
+// ---------- Impostazioni Klearly (X-Merchant-Token + Terminal ID), sempre salvate nel browser ----------
+// `klearly` è lo stato letto dalle chiamate API (token negli header, terminale nel deviceId).
+export const klearly = { ...loadSettings() };
+const sdlg = $("dlg-settings");
 
 function renderConfigStatus() {
   const ok = isConfigured(klearly);
   $("cfg-status").textContent = ok
-    ? `✅ Configurato · terminale ${klearly.terminalId} · token ${maskToken(klearly.merchantToken)}${klearly.proxyUrl ? " · via proxy" : ""}`
-    : "⚠️ Non configurato";
+    ? `✅ Configurato · terminale ${klearly.terminalId} · token ${maskToken(klearly.merchantToken)}`
+    : "⚠️ Non configurato: inserisci token e Terminal ID";
   $("pos-terminal").textContent = klearly.terminalId || "non configurato";
+  $("btn-settings").classList.toggle("needs", !ok);
 }
 
 function showErrors(errors = {}) {
   $("err-token").textContent = errors.merchantToken ?? "";
   $("err-terminal").textContent = errors.terminalId ?? "";
-  $("err-proxy").textContent = errors.proxyUrl ?? "";
   $("cfg-token").setAttribute("aria-invalid", String(!!errors.merchantToken));
   $("cfg-terminal").setAttribute("aria-invalid", String(!!errors.terminalId));
 }
 
-$("cfg-token").value = klearly.merchantToken;
-$("cfg-terminal").value = klearly.terminalId;
-$("cfg-proxy").value = klearly.proxyUrl ?? "";
-$("cfg-remember").checked = remembered;
+function openSettings() {
+  $("cfg-token").value = klearly.merchantToken;
+  $("cfg-terminal").value = klearly.terminalId;
+  $("cfg-token").type = "password";
+  $("cfg-toggle").textContent = "Mostra";
+  $("cfg-toggle").setAttribute("aria-pressed", "false");
+  $("cfg-devices").hidden = true;
+  showErrors();
+  renderConfigStatus();
+  sdlg.showModal();
+}
+
 renderConfigStatus();
+$("btn-settings").addEventListener("click", openSettings);
+$("cfg-close").addEventListener("click", () => sdlg.close());
 
 $("cfg-toggle").addEventListener("click", (e) => {
   const input = $("cfg-token");
@@ -286,23 +301,25 @@ $("cfg-toggle").addEventListener("click", (e) => {
 
 $("cfg-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const r = validate({ merchantToken: $("cfg-token").value, terminalId: $("cfg-terminal").value, proxyUrl: $("cfg-proxy").value });
+  const r = validate({ merchantToken: $("cfg-token").value, terminalId: $("cfg-terminal").value });
   showErrors(r.errors);
   if (!r.ok) return;
   Object.assign(klearly, r.value);
-  const stored = saveSettings(r.value, $("cfg-remember").checked);
+  const stored = saveSettings(r.value);
   renderConfigStatus();
-  if (!stored) $("cfg-status").textContent += " (non salvabile nel browser: resta solo in questa pagina)";
+  sdlg.close();
+  if (!stored) alert("Il browser non permette di salvare le impostazioni (navigazione privata?): restano valide solo finché la pagina è aperta.");
 });
 
 $("cfg-clear").addEventListener("click", () => {
   clearSettings();
-  Object.assign(klearly, { merchantToken: "", terminalId: "", proxyUrl: "" });
-  $("cfg-form").reset();
-  $("cfg-token").type = "password";
-  $("cfg-toggle").textContent = "Mostra";
+  Object.assign(klearly, { merchantToken: "", terminalId: "" });
+  $("cfg-token").value = "";
+  $("cfg-terminal").value = "";
+  $("cfg-devices").hidden = true;
   showErrors();
   renderConfigStatus();
+  if (realMode) applyMode("sim"); // senza credenziali si torna al simulatore
 });
 
 // ---------- Collegamento POS: simulatore oppure Klearly (produzione) ----------
@@ -319,14 +336,16 @@ function applyMode(mode) {
   const badge = $("mode-badge");
   badge.textContent = realMode ? "PRODUZIONE · PAGAMENTI REALI" : "DEMO · nessun pagamento reale";
   badge.classList.toggle("live", realMode);
+  $("pos-title-mode").textContent = realMode ? "(Klearly – reale)" : "(simulato)";
 }
 
 $("pos-mode").addEventListener("change", (e) => {
   const mode = e.target.value;
   if (mode === "klearly") {
     if (!isConfigured(klearly)) {
-      alert("Inserisci e salva prima X-Merchant-Token e Terminal ID nella configurazione in fondo alla pagina.");
-      return applyMode("sim");
+      applyMode("sim");
+      alert("Inserisci prima X-Merchant-Token e Terminal ID nelle Impostazioni.");
+      return openSettings();
     }
     if (!confirm("Passi all'ambiente di PRODUZIONE Klearly.\nOgni pagamento con carta e ogni storno saranno REALI.\nContinuare?")) return applyMode("sim");
   }
@@ -334,8 +353,6 @@ $("pos-mode").addEventListener("change", (e) => {
 });
 applyMode("sim"); // si parte sempre dal simulatore
 
-// Se si cancellano le credenziali mentre si è in modalità reale, si torna al simulatore.
-$("cfg-clear").addEventListener("click", () => { if (realMode) applyMode("sim"); });
 
 // ---------- Carica terminali (GET /terminals) ----------
 $("cfg-load").addEventListener("click", async () => {

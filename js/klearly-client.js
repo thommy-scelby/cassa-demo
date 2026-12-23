@@ -7,9 +7,21 @@
 //   PUT  /payments/sessions/abort/{paymentId} annulla
 // Ogni chiamata porta l'header X-Merchant-Token. AMBIENTE: PRODUZIONE (pagamenti reali).
 
-export const KLEARLY_BASE_URL = "https://api.partner.klearly.eu";
+// Host reale di Klearly (produzione). Il browser non può chiamarlo direttamente (CORS),
+// quindi di default passa dal proxy Cloudflare, che inoltra la richiesta qui.
+export const KLEARLY_API_URL = "https://api.partner.klearly.eu";
+export const DEFAULT_PROXY_URL = "https://klearly-proxy.scethomas25.workers.dev";
 
 export const FINAL_STATUSES = new Set(["Successful", "Failed", "Aborted", "FailedInitiating", "FailedAborting"]);
+
+// Lo status può arrivare con maiuscole/minuscole diverse o con sinonimi: lo riportiamo ai nomi della documentazione.
+const STATUS_ALIASES = {
+  successful: "Successful", success: "Successful", approved: "Successful", completed: "Successful",
+  failed: "Failed", declined: "Failed", rejected: "Failed",
+  aborted: "Aborted", cancelled: "Aborted", canceled: "Aborted",
+  failedinitiating: "FailedInitiating", failedaborting: "FailedAborting",
+};
+export const normalizeStatus = (raw) => STATUS_ALIASES[String(raw ?? "").toLowerCase().replace(/[\s_-]/g, "")] ?? null;
 
 export class KlearlyError extends Error {
   constructor(message, { status = null, body = null, network = false } = {}) {
@@ -32,19 +44,20 @@ export class KlearlyPos {
    * @param {number} [o.timeoutMs]  dopo questo tempo senza esito finale si tenta l'annullo
    * @param {(h:object)=>void} [o.onHttp] log delle chiamate (mai gli header: contengono il token)
    */
-  constructor({ getSettings, baseUrl, fetchImpl, pollMs = 1000, timeoutMs = 180_000, onHttp = () => {} }) {
+  constructor({ getSettings, baseUrl, fetchImpl, pollMs = 1000, timeoutMs = 180_000, abortGraceMs = 8000, onHttp = () => {} }) {
     this.getSettings = getSettings;
     this.fixedBase = baseUrl?.replace(/\/$/, "");
     this.fetchImpl = fetchImpl ?? ((...a) => globalThis.fetch(...a));
     this.pollMs = pollMs;
     this.timeoutMs = timeoutMs;
+    this.abortGraceMs = abortGraceMs; // dopo un annullo accettato, tempo massimo di attesa dello stato finale
     this.onHttp = onHttp;
     this.active = null; // { paymentId, aborted }
   }
 
-  /** Proxy impostato dall'utente (per il CORS) oppure host di produzione diretto. */
+  /** Proxy predefinito (CORS). Si può forzare un altro host con l'opzione `baseUrl`. */
   get baseUrl() {
-    return this.fixedBase ?? ((this.getSettings().proxyUrl || "").replace(/\/+$/, "") || KLEARLY_BASE_URL);
+    return this.fixedBase ?? DEFAULT_PROXY_URL;
   }
 
   // ---------- HTTP ----------
@@ -61,9 +74,9 @@ export class KlearlyPos {
       });
     } catch (e) {
       this.onHttp({ response: `${method} ${path}`, error: String(e?.message ?? e) });
-      const viaProxy = this.baseUrl !== KLEARLY_BASE_URL;
+      const viaProxy = this.baseUrl !== KLEARLY_API_URL;
       throw new KlearlyError(
-        viaProxy ? "Impossibile contattare il proxy (controlla l'URL e la rete)" : "Impossibile contattare Klearly (rete o blocco CORS del browser)",
+        viaProxy ? "Impossibile contattare il proxy Klearly (controlla la connessione)" : "Impossibile contattare Klearly (rete o blocco CORS del browser)",
         { network: true },
       );
     }
@@ -117,9 +130,10 @@ export class KlearlyPos {
   }
 
   abort() {
-    if (!this.active) return;
-    this.active.aborted = true;
-    if (this.active.paymentId) this.#abortRemote(this.active.paymentId).catch(() => {});
+    const active = this.active;
+    if (!active) return;
+    active.aborted = true;
+    if (active.paymentId) this.#sendAbort(active);
   }
 
   // ---------- Interni ----------
@@ -142,7 +156,7 @@ export class KlearlyPos {
       const paymentId = created?.paymentId;
       if (!paymentId) return this.#reply(req, command, "ERROR", "Risposta senza paymentId", { raw: created });
       this.active.paymentId = paymentId;
-      if (this.active.aborted) await this.#abortRemote(paymentId).catch(() => {});
+      if (this.active.aborted) await this.#sendAbort(this.active);
       return await this.#poll(req, command, paymentId, onEvent);
     } catch (e) {
       const extra = { raw: e.body ?? undefined };
@@ -154,6 +168,7 @@ export class KlearlyPos {
   }
 
   async #poll(req, command, paymentId, onEvent) {
+    const active = this.active;
     const deadline = Date.now() + this.timeoutMs;
     let graceUntil = null;
     let consecutiveErrors = 0;
@@ -171,13 +186,20 @@ export class KlearlyPos {
           return this.#reply(req, command, "UNKNOWN", "Esito non verificabile: controlla il pagamento sul terminale o in Klearly", { paymentId });
       }
 
-      const status = s?.status;
-      if (status && status !== lastStatus) {
-        lastStatus = status;
-        if (status === "Initiated") onEvent({ stage: "WAIT_CARD", message: "Pagamento inviato al terminale" });
-        else if (status === "Processing") onEvent({ stage: "READING", message: "Passaggio carta sul POS…" });
+      const status = normalizeStatus(s?.status);
+      const shown = status ?? (s?.status ? String(s.status) : null);
+      if (shown && shown !== lastStatus) {
+        lastStatus = shown;
+        const low = shown.toLowerCase();
+        if (low === "initiated") onEvent({ stage: "WAIT_CARD", message: "Pagamento inviato al terminale" });
+        else if (low === "processing") onEvent({ stage: "READING", message: "Passaggio carta sul POS…" });
+        else if (!status) onEvent({ stage: "AUTHORIZING", message: `Stato: ${shown}` });
       }
-      if (FINAL_STATUSES.has(status)) return this.#final(req, command, paymentId, s);
+      if (status) return this.#final(req, command, paymentId, { ...s, status });
+
+      // Annullo accettato da Klearly ma stato finale non ancora arrivato: non restiamo appesi.
+      if (active?.abortAckAt && Date.now() - active.abortAckAt > this.abortGraceMs)
+        return this.#reply(req, command, "ABORTED", "Annullamento inviato (stato finale non confermato): controlla sul POS", { paymentId, raw: s });
 
       if (graceUntil === null && Date.now() > deadline) {
         onEvent({ stage: "AUTHORIZING", message: "Nessun esito: annullamento in corso…" });
@@ -189,6 +211,14 @@ export class KlearlyPos {
 
       await sleep(this.pollMs);
     }
+  }
+
+  /** Invia l'annullo e ricorda quando Klearly l'ha accettato. */
+  async #sendAbort(active) {
+    try {
+      await this.#abortRemote(active.paymentId);
+      active.abortAckAt ??= Date.now();
+    } catch { /* il polling continua fino a uno stato finale */ }
   }
 
   #abortRemote(paymentId) {

@@ -72,21 +72,24 @@ dialog::backdrop { background: rgba(10,15,25,.55); }
 
 @media print { body > *:not(#dlg-receipt) { display: none !important; } #dlg-receipt { box-shadow: none; } #dlg-receipt .term-actions { display: none; } }
 
-.config { margin: 0 20px 24px; }
-.cfg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; align-items: start; }
-@media (max-width: 700px) { .cfg-grid { grid-template-columns: 1fr; } }
-.cfg-grid input[type="text"], .cfg-grid input[type="password"] { display: block; width: 100%; margin-top: 4px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; font: 14px ui-monospace, Menlo, Consolas, monospace; background: #fff; color: var(--ink); }
-.cfg-grid input[aria-invalid="true"] { border-color: var(--ko); }
+.settings input[type="text"], .settings input[type="password"] { display: block; width: 100%; margin-top: 4px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; font: 14px ui-monospace, Menlo, Consolas, monospace; background: #fff; color: var(--ink); }
+.settings input[aria-invalid="true"] { border-color: var(--ko); }
 .with-btn { display: flex; gap: 6px; align-items: flex-end; }
 .with-btn input { flex: 1; }
 .with-btn button { margin-bottom: 0; height: 38px; }
 .err { display: block; min-height: 1.2em; color: var(--ko); margin-top: 2px; }
-.cfg-actions { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.cfg-actions .check { margin: 0 auto 0 0; display: flex; align-items: center; gap: 6px; }
+.cfg-actions { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
+.cfg-actions .spacer { flex: 1; }
 .small-note { font-size: 12px; margin: 10px 0 0; }
 .pos-term { font-size: 13px; margin: 0 0 12px; }
 .pos-term b { font-family: ui-monospace, Menlo, Consolas, monospace; color: var(--ink); }
 
 .badge.live { background: var(--ko); color: #fff; animation: none; }
 #cfg-devices { margin-top: 6px; }
-.cfg-grid .wide { grid-column: 1 / -1; }
+
+.top .hdr-btn { margin-left: auto; background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.25); padding: 6px 12px; }
+.top .hdr-btn:hover { background: rgba(255,255,255,.22); }
+.top .hdr-btn.needs { background: #ffd166; color: #3a2a00; border-color: #ffd166; font-weight: 600; }
+dialog:has(.settings) { width: min(94vw, 520px); }
+.settings { padding: 20px; background: var(--card); }
+.settings h2 { margin: 0 0 4px; }

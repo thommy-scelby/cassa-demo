@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { KlearlyPos, KLEARLY_BASE_URL } from "../js/klearly-client.js";
+import { KlearlyPos, DEFAULT_PROXY_URL, KLEARLY_API_URL, normalizeStatus } from "../js/klearly-client.js";
 
 const settings = { merchantToken: "tok_secret", terminalId: "DEV-1" };
 
@@ -35,15 +35,16 @@ test("pagamento riuscito: header, body, polling fino a Successful", async () => 
   assert.equal(res.paymentId, "P1");
   assert.deepEqual(events, ["WAIT_CARD", "WAIT_CARD", "READING"]);
 
-  assert.equal(calls[0].url, KLEARLY_BASE_URL + "/payments/sessions");
+  assert.equal(calls[0].url, DEFAULT_PROXY_URL + "/payments/sessions");
   assert.equal(calls[0].method, "POST");
   assert.deepEqual(JSON.parse(calls[0].body), { transactionType: "sale", amount: 1250, deviceId: "DEV-1" });
   for (const c of calls) assert.equal(c.headers["X-Merchant-Token"], "tok_secret");
-  assert.equal(calls[1].url, KLEARLY_BASE_URL + "/payments/sessions/P1");
+  assert.equal(calls[1].url, DEFAULT_PROXY_URL + "/payments/sessions/P1");
 });
 
-test("la produzione è l'host predefinito", () => {
-  assert.equal(KLEARLY_BASE_URL, "https://api.partner.klearly.eu");
+test("di default le chiamate passano dal proxy, che inoltra alla produzione", () => {
+  assert.equal(DEFAULT_PROXY_URL, "https://klearly-proxy.scethomas25.workers.dev");
+  assert.equal(KLEARLY_API_URL, "https://api.partner.klearly.eu");
 });
 
 test("stati finali negativi", async () => {
@@ -87,7 +88,9 @@ test("errori: token non valido, rete/CORS, terminale mancante, importo", async (
   assert.match(r.message, /Token non valido/);
 
   r = await mk([{ throw: true }]).pos.purchase(req);
-  assert.match(r.message, /CORS/);
+  assert.match(r.message, /proxy Klearly/);
+  const direct = new KlearlyPos({ getSettings: () => settings, fetchImpl: mockFetch([{ throw: true }]).fn, baseUrl: KLEARLY_API_URL });
+  assert.match((await direct.purchase(req)).message, /CORS/);
 
   const noTerm = new KlearlyPos({ getSettings: () => ({ merchantToken: "t", terminalId: "" }), fetchImpl: mockFetch([]).fn });
   assert.match((await noTerm.purchase(req)).message, /Terminal ID/);
@@ -122,10 +125,47 @@ test("elenco terminali con token passato a mano e status", async () => {
   assert.equal(st2.result, "ERROR");
 });
 
-test("con proxy impostato le chiamate vanno al proxy, con lo stesso token", async () => {
+test("baseUrl può essere forzato (es. host diretto)", async () => {
   const m = mockFetch([{ status: 200, body: [] }]);
-  const pos = new KlearlyPos({ getSettings: () => ({ ...settings, proxyUrl: "https://p.example.workers.dev/" }), fetchImpl: m.fn });
+  const pos = new KlearlyPos({ getSettings: () => settings, fetchImpl: m.fn, baseUrl: KLEARLY_API_URL + "/" });
   await pos.listTerminals();
-  assert.equal(m.calls[0].url, "https://p.example.workers.dev/terminals");
+  assert.equal(m.calls[0].url, KLEARLY_API_URL + "/terminals");
   assert.equal(m.calls[0].headers["X-Merchant-Token"], "tok_secret");
+  assert.equal(m.calls[0].headers.Accept, "application/json");
+});
+
+test("stati con maiuscole diverse o sinonimi vengono riconosciuti", async () => {
+  assert.equal(normalizeStatus("successful"), "Successful");
+  assert.equal(normalizeStatus("CANCELLED"), "Aborted");
+  assert.equal(normalizeStatus("Canceled"), "Aborted");
+  assert.equal(normalizeStatus("Failed_Initiating"), "FailedInitiating");
+  assert.equal(normalizeStatus("Processing"), null);
+  for (const [raw, result] of [["successful", "APPROVED"], ["Cancelled", "ABORTED"], ["declined", "DECLINED"]]) {
+    const { pos } = mk([{ status: 200, body: { paymentId: "P" } }, { status: 200, body: { status: raw } }]);
+    assert.equal((await pos.purchase(req)).result, result, raw);
+  }
+});
+
+test("dopo Annulla accettato lo stato finale non arriva: non si resta appesi", async () => {
+  const stuck = Array.from({ length: 500 }, () => ({ status: 200, body: { status: "Processing" } }));
+  const { pos, calls } = mk([{ status: 200, body: { paymentId: "PA" } }, { status: 200, body: { status: "Initiated" } }, ...stuck], { pollMs: 5, abortGraceMs: 30 });
+  const p = pos.purchase(req);
+  setTimeout(() => pos.abort(), 12);
+  const res = await p;
+  assert.equal(res.result, "ABORTED");
+  assert.match(res.message, /Annullamento inviato/);
+  assert.ok(calls.some((c) => c.method === "PUT" && c.url.endsWith("/abort/PA")));
+  assert.equal(pos.active, null); // il terminale risulta di nuovo libero
+});
+
+test("se l'annullo viene rifiutato si continua a seguire il pagamento", async () => {
+  const { pos } = mk([
+    { status: 200, body: { paymentId: "PB" } },
+    { status: 200, body: { status: "Processing" } },
+    { status: 409, body: {} }, // PUT abort rifiutato
+    { status: 200, body: { status: "Successful" } },
+  ], { pollMs: 20, abortGraceMs: 1 });
+  const p = pos.purchase(req);
+  setTimeout(() => pos.abort(), 10);
+  assert.equal((await p).result, "APPROVED");
 });
