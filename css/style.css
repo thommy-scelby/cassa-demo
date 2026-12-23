@@ -89,3 +89,4 @@ dialog::backdrop { background: rgba(10,15,25,.55); }
 
 .badge.live { background: var(--ko); color: #fff; animation: none; }
 #cfg-devices { margin-top: 6px; }
+.cfg-grid .wide { grid-column: 1 / -1; }

@@ -5,17 +5,25 @@
 
 const KEY = "cassa-demo:klearly";
 
-export const EMPTY = Object.freeze({ merchantToken: "", terminalId: "" });
+export const EMPTY = Object.freeze({ merchantToken: "", terminalId: "", proxyUrl: "" });
 
-export function validate({ merchantToken = "", terminalId = "" }) {
+export function validate({ merchantToken = "", terminalId = "", proxyUrl = "" }) {
   const errors = {};
   const token = merchantToken.trim();
   const terminal = terminalId.trim();
+  const proxy = proxyUrl.trim().replace(/\/+$/, "");
+  if (proxy) {
+    try {
+      if (new URL(proxy).protocol !== "https:") errors.proxyUrl = "L'URL deve iniziare con https://";
+    } catch {
+      errors.proxyUrl = "URL non valido";
+    }
+  }
   if (!token) errors.merchantToken = "Inserisci il token";
   else if (/\s/.test(token)) errors.merchantToken = "Il token non può contenere spazi";
   if (!terminal) errors.terminalId = "Inserisci il Terminal ID";
   else if (/\s/.test(terminal)) errors.terminalId = "Il Terminal ID non può contenere spazi";
-  return { ok: Object.keys(errors).length === 0, errors, value: { merchantToken: token, terminalId: terminal } };
+  return { ok: Object.keys(errors).length === 0, errors, value: { merchantToken: token, terminalId: terminal, proxyUrl: proxy } };
 }
 
 export const isConfigured = (s) => validate(s ?? EMPTY).ok;

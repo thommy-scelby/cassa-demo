@@ -121,3 +121,11 @@ test("elenco terminali con token passato a mano e status", async () => {
   const st2 = await mk([{ status: 200, body: [{ deviceId: "ALTRO" }] }]).pos.status();
   assert.equal(st2.result, "ERROR");
 });
+
+test("con proxy impostato le chiamate vanno al proxy, con lo stesso token", async () => {
+  const m = mockFetch([{ status: 200, body: [] }]);
+  const pos = new KlearlyPos({ getSettings: () => ({ ...settings, proxyUrl: "https://p.example.workers.dev/" }), fetchImpl: m.fn });
+  await pos.listTerminals();
+  assert.equal(m.calls[0].url, "https://p.example.workers.dev/terminals");
+  assert.equal(m.calls[0].headers["X-Merchant-Token"], "tok_secret");
+});

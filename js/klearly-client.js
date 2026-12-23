@@ -32,14 +32,19 @@ export class KlearlyPos {
    * @param {number} [o.timeoutMs]  dopo questo tempo senza esito finale si tenta l'annullo
    * @param {(h:object)=>void} [o.onHttp] log delle chiamate (mai gli header: contengono il token)
    */
-  constructor({ getSettings, baseUrl = KLEARLY_BASE_URL, fetchImpl, pollMs = 1000, timeoutMs = 180_000, onHttp = () => {} }) {
+  constructor({ getSettings, baseUrl, fetchImpl, pollMs = 1000, timeoutMs = 180_000, onHttp = () => {} }) {
     this.getSettings = getSettings;
-    this.baseUrl = baseUrl.replace(/\/$/, "");
+    this.fixedBase = baseUrl?.replace(/\/$/, "");
     this.fetchImpl = fetchImpl ?? ((...a) => globalThis.fetch(...a));
     this.pollMs = pollMs;
     this.timeoutMs = timeoutMs;
     this.onHttp = onHttp;
     this.active = null; // { paymentId, aborted }
+  }
+
+  /** Proxy impostato dall'utente (per il CORS) oppure host di produzione diretto. */
+  get baseUrl() {
+    return this.fixedBase ?? ((this.getSettings().proxyUrl || "").replace(/\/+$/, "") || KLEARLY_BASE_URL);
   }
 
   // ---------- HTTP ----------
@@ -56,7 +61,11 @@ export class KlearlyPos {
       });
     } catch (e) {
       this.onHttp({ response: `${method} ${path}`, error: String(e?.message ?? e) });
-      throw new KlearlyError("Impossibile contattare Klearly (rete o blocco CORS del browser)", { network: true });
+      const viaProxy = this.baseUrl !== KLEARLY_BASE_URL;
+      throw new KlearlyError(
+        viaProxy ? "Impossibile contattare il proxy (controlla l'URL e la rete)" : "Impossibile contattare Klearly (rete o blocco CORS del browser)",
+        { network: true },
+      );
     }
     const text = await res.text();
     let data = null;

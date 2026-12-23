@@ -49,7 +49,9 @@ test("impostazioni Klearly: validazione, maschera, header", () => {
   assert.equal(validate({ merchantToken: "a b", terminalId: "T1" }).errors.merchantToken, "Il token non può contenere spazi");
   const r = validate({ merchantToken: "  tok_12345678  ", terminalId: " T-001 " });
   assert.equal(r.ok, true);
-  assert.deepEqual(r.value, { merchantToken: "tok_12345678", terminalId: "T-001" });
+  assert.deepEqual(r.value, { merchantToken: "tok_12345678", terminalId: "T-001", proxyUrl: "" });
+  assert.equal(validate({ merchantToken: "a", terminalId: "b", proxyUrl: "http://x.it" }).ok, false);
+  assert.equal(validate({ merchantToken: "a", terminalId: "b", proxyUrl: "https://x.it/" }).value.proxyUrl, "https://x.it");
   assert.equal(maskToken("tok_12345678"), "••••5678");
   assert.equal(maskToken("abc"), "•••");
   assert.deepEqual(authHeaders(r.value), { "X-Merchant-Token": "tok_12345678" });

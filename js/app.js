@@ -257,7 +257,7 @@ export const klearly = { ...initial };
 function renderConfigStatus() {
   const ok = isConfigured(klearly);
   $("cfg-status").textContent = ok
-    ? `✅ Configurato · terminale ${klearly.terminalId} · token ${maskToken(klearly.merchantToken)}`
+    ? `✅ Configurato · terminale ${klearly.terminalId} · token ${maskToken(klearly.merchantToken)}${klearly.proxyUrl ? " · via proxy" : ""}`
     : "⚠️ Non configurato";
   $("pos-terminal").textContent = klearly.terminalId || "non configurato";
 }
@@ -265,12 +265,14 @@ function renderConfigStatus() {
 function showErrors(errors = {}) {
   $("err-token").textContent = errors.merchantToken ?? "";
   $("err-terminal").textContent = errors.terminalId ?? "";
+  $("err-proxy").textContent = errors.proxyUrl ?? "";
   $("cfg-token").setAttribute("aria-invalid", String(!!errors.merchantToken));
   $("cfg-terminal").setAttribute("aria-invalid", String(!!errors.terminalId));
 }
 
 $("cfg-token").value = klearly.merchantToken;
 $("cfg-terminal").value = klearly.terminalId;
+$("cfg-proxy").value = klearly.proxyUrl ?? "";
 $("cfg-remember").checked = remembered;
 renderConfigStatus();
 
@@ -284,7 +286,7 @@ $("cfg-toggle").addEventListener("click", (e) => {
 
 $("cfg-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const r = validate({ merchantToken: $("cfg-token").value, terminalId: $("cfg-terminal").value });
+  const r = validate({ merchantToken: $("cfg-token").value, terminalId: $("cfg-terminal").value, proxyUrl: $("cfg-proxy").value });
   showErrors(r.errors);
   if (!r.ok) return;
   Object.assign(klearly, r.value);
@@ -295,7 +297,7 @@ $("cfg-form").addEventListener("submit", (e) => {
 
 $("cfg-clear").addEventListener("click", () => {
   clearSettings();
-  Object.assign(klearly, { merchantToken: "", terminalId: "" });
+  Object.assign(klearly, { merchantToken: "", terminalId: "", proxyUrl: "" });
   $("cfg-form").reset();
   $("cfg-token").type = "password";
   $("cfg-toggle").textContent = "Mostra";
