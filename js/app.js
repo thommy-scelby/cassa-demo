@@ -1,9 +1,11 @@
 import { Cart, PRODUCTS, VAT_RATE, eur } from "./cart.js";
 import { createSimulatedClient } from "./pos-client.js";
+import { KlearlyPos } from "./klearly-client.js";
 import { loadSettings, saveSettings, clearSettings, validate, isConfigured, maskToken } from "./settings.js";
 
 const $ = (id) => document.getElementById(id);
 const cart = new Cart();
+let realMode = false; // true = chiamate reali a Klearly (produzione)
 
 // ---------- Persistenza vendite (solo comodità: se non disponibile, restano in memoria) ----------
 const KEY = "cassa-demo:sales";
@@ -14,7 +16,7 @@ const saveSales = () => { try { localStorage.setItem(KEY, JSON.stringify(sales))
 // ---------- Log messaggi ----------
 const logEl = $("log");
 function onLog({ at, direction, payload }) {
-  const cls = direction.startsWith("ECR") ? "out" : direction.includes("evento") ? "ev" : "in";
+  const cls = direction.startsWith("ECR") ? "out" : direction.includes("evento") || direction === "HTTP" ? "ev" : "in";
   const line = document.createElement("div");
   line.className = cls;
   line.textContent = `${at.toLocaleTimeString("it-IT")} ${direction}\n${JSON.stringify(payload, null, 1)}\n`;
@@ -121,8 +123,11 @@ function renderSales() {
 }
 
 async function voidSale(sale, btn) {
+  if (realMode && !confirm(`Rimborso REALE di ${eur(sale.totalCents)} sul terminale Klearly. Procedere?`)) return;
   btn.disabled = true;
+  btn.textContent = "Storno in corso…";
   const res = await client.void({ transactionId: sale.pos.transactionId, amountCents: sale.totalCents });
+  btn.textContent = "Storno";
   if (res.result === "APPROVED") {
     sale.status = "VOID";
     saveSales();
@@ -179,12 +184,17 @@ async function startCardPayment() {
   $("pay-abort").hidden = true;
 
   if (res.result === "APPROVED") {
-    setTerminal({ icon: "✅", msg: `${res.message}\nAutorizzazione ${res.authCode}`, card: `${res.card.scheme} ${res.card.maskedPan}`, cls: "ok" });
+    setTerminal({
+      icon: "✅",
+      msg: res.authCode ? `${res.message}\nAutorizzazione ${res.authCode}` : res.message,
+      card: res.card ? `${res.card.scheme} ${res.card.maskedPan}` : res.paymentId ? `Rif. ${res.paymentId}` : "",
+      cls: "ok",
+    });
     $("term-msg").style.whiteSpace = "pre-line";
     const sale = recordSale("CARD", { pos: res });
     setTimeout(() => { dlg.close(); showReceipt(sale); }, 1400);
   } else {
-    setTerminal({ icon: "❌", msg: res.message, card: res.declineCode ? `Codice ${res.declineCode}` : res.result, cls: "ko" });
+    setTerminal({ icon: "❌", msg: res.message, card: res.declineCode ? `Codice ${res.declineCode}` : res.paymentId ? `Rif. ${res.paymentId}` : res.result, cls: "ko" });
     $("pay-retry").hidden = false;
     $("pay-close").hidden = false;
   }
@@ -214,14 +224,12 @@ function showReceipt(s) {
     row("Pagamento", s.method === "CARD" ? "CARTA" : "CONTANTI"),
   ];
   if (s.method === "CARD" && s.pos) {
-    lines.push(
-      row("Circuito", s.pos.card.scheme),
-      row("Carta", s.pos.card.maskedPan.slice(-4).padStart(8, "*")),
-      row("Modalità", s.pos.card.entryMode),
-      row("Terminale", s.pos.terminalId),
-      row("Auth", s.pos.authCode),
-      row("STAN/RRN", `${s.pos.stan}/${s.pos.rrn}`),
-    );
+    const c = s.pos.card;
+    if (c) lines.push(row("Circuito", c.scheme), row("Carta", c.maskedPan.slice(-4).padStart(8, "*")), row("Modalità", c.entryMode));
+    if (s.pos.terminalId) lines.push(row("Terminale", String(s.pos.terminalId).slice(-14)));
+    if (s.pos.authCode) lines.push(row("Auth", s.pos.authCode));
+    if (s.pos.stan) lines.push(row("STAN/RRN", `${s.pos.stan}/${s.pos.rrn}`));
+    if (s.pos.paymentId) lines.push(row("Rif. Klearly", String(s.pos.paymentId).slice(-14)));
   }
   if (s.status !== "OK") lines.push("", "*** TRANSAZIONE STORNATA ***");
   lines.push("", `${s.ref}  ${new Date(s.at).toLocaleString("it-IT")}`, "", "  DOCUMENTO NON FISCALE - DEMO");
@@ -293,4 +301,64 @@ $("cfg-clear").addEventListener("click", () => {
   $("cfg-toggle").textContent = "Mostra";
   showErrors();
   renderConfigStatus();
+});
+
+// ---------- Collegamento POS: simulatore oppure Klearly (produzione) ----------
+const klearlyPos = new KlearlyPos({
+  getSettings: () => klearly,
+  onHttp: (h) => onLog({ at: new Date(), direction: "HTTP", payload: h }),
+});
+
+function applyMode(mode) {
+  realMode = mode === "klearly";
+  client.pos = realMode ? klearlyPos : sim;
+  $("pos-mode").value = mode;
+  $("sim-outcome").disabled = $("sim-speed").disabled = realMode;
+  const badge = $("mode-badge");
+  badge.textContent = realMode ? "PRODUZIONE · PAGAMENTI REALI" : "DEMO · nessun pagamento reale";
+  badge.classList.toggle("live", realMode);
+}
+
+$("pos-mode").addEventListener("change", (e) => {
+  const mode = e.target.value;
+  if (mode === "klearly") {
+    if (!isConfigured(klearly)) {
+      alert("Inserisci e salva prima X-Merchant-Token e Terminal ID nella configurazione in fondo alla pagina.");
+      return applyMode("sim");
+    }
+    if (!confirm("Passi all'ambiente di PRODUZIONE Klearly.\nOgni pagamento con carta e ogni storno saranno REALI.\nContinuare?")) return applyMode("sim");
+  }
+  applyMode(mode);
+});
+applyMode("sim"); // si parte sempre dal simulatore
+
+// Se si cancellano le credenziali mentre si è in modalità reale, si torna al simulatore.
+$("cfg-clear").addEventListener("click", () => { if (realMode) applyMode("sim"); });
+
+// ---------- Carica terminali (GET /terminals) ----------
+$("cfg-load").addEventListener("click", async () => {
+  const token = $("cfg-token").value.trim();
+  const sel = $("cfg-devices");
+  showErrors(token ? {} : { merchantToken: "Inserisci il token per caricare i terminali" });
+  if (!token) return;
+  const btn = $("cfg-load");
+  btn.disabled = true;
+  btn.textContent = "Carico…";
+  try {
+    const list = await klearlyPos.listTerminals(token);
+    sel.replaceChildren(new Option(list.length ? "Scegli un terminale…" : "Nessun terminale trovato", ""));
+    for (const d of list) {
+      const extra = d.name ?? d.deviceName ?? d.serialNumber ?? "";
+      sel.append(new Option(extra ? `${extra} – ${d.deviceId}` : d.deviceId, d.deviceId));
+    }
+    sel.hidden = false;
+  } catch (e) {
+    showErrors({ merchantToken: e.message });
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Carica terminali";
+  }
+});
+$("cfg-devices").addEventListener("change", (e) => {
+  if (e.target.value) $("cfg-terminal").value = e.target.value;
 });
