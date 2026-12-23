@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cassa Demo – simulatore pagamento con carta</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>🧾 Cassa Demo</h1>
+    <span class="badge">DEMO · nessun pagamento reale</span>
+  </header>
+
+  <main class="layout">
+    <section class="panel" aria-labelledby="h-prod">
+      <h2 id="h-prod">Prodotti</h2>
+      <div id="products" class="products"></div>
+    </section>
+
+    <section class="panel ticket" aria-labelledby="h-ticket">
+      <h2 id="h-ticket">Scontrino</h2>
+      <ul id="lines" class="lines"></ul>
+      <p id="empty" class="muted">Nessun articolo. Tocca un prodotto per aggiungerlo.</p>
+      <dl class="totals">
+        <div><dt>Imponibile</dt><dd id="net">€ 0,00</dd></div>
+        <div><dt>IVA 22%</dt><dd id="vat">€ 0,00</dd></div>
+        <div class="grand"><dt>Totale</dt><dd id="total">€ 0,00</dd></div>
+      </dl>
+      <div class="actions">
+        <button id="btn-clear" class="ghost">Svuota</button>
+        <button id="btn-cash" class="secondary">💶 Contanti</button>
+        <button id="btn-card" class="primary">💳 Carta</button>
+      </div>
+    </section>
+
+    <aside class="panel" aria-labelledby="h-pos">
+      <h2 id="h-pos">Terminale POS <small>(simulato)</small></h2>
+      <label>Esito simulato
+        <select id="sim-outcome">
+          <option value="APPROVED">Approvato</option>
+          <option value="DECLINED">Rifiutato</option>
+          <option value="INSUFFICIENT_FUNDS">Fondi insufficienti</option>
+          <option value="PIN_WRONG">PIN errato</option>
+          <option value="TIMEOUT">Timeout host</option>
+        </select>
+      </label>
+      <label>Velocità
+        <select id="sim-speed">
+          <option value="1">Normale</option>
+          <option value="0.4">Veloce</option>
+          <option value="0">Istantanea</option>
+          <option value="2">Lenta</option>
+        </select>
+      </label>
+      <button id="btn-status" class="ghost">Verifica stato POS</button>
+      <h3>Log messaggi</h3>
+      <pre id="log" class="log" aria-live="polite"></pre>
+      <button id="btn-clearlog" class="ghost small">Pulisci log</button>
+    </aside>
+  </main>
+
+  <section class="panel sales" aria-labelledby="h-sales">
+    <div class="sales-head">
+      <h2 id="h-sales">Vendite di oggi</h2>
+      <div id="summary" class="muted"></div>
+      <button id="btn-reset" class="ghost small">Azzera giornata</button>
+    </div>
+    <table>
+      <thead><tr><th>Ora</th><th>Rif.</th><th>Metodo</th><th>Importo</th><th>Stato</th><th></th></tr></thead>
+      <tbody id="sales-body"></tbody>
+    </table>
+  </section>
+
+  <!-- Finestra pagamento carta -->
+  <dialog id="dlg-pay">
+    <div class="terminal">
+      <div class="term-screen" id="term-screen">
+        <div id="term-icon" class="term-icon">💳</div>
+        <div id="term-amount" class="term-amount"></div>
+        <div id="term-msg" class="term-msg"></div>
+        <div id="term-card" class="muted"></div>
+      </div>
+      <div class="term-actions">
+        <button id="pay-abort" class="danger">Annulla</button>
+        <button id="pay-retry" class="primary" hidden>Riprova</button>
+        <button id="pay-close" class="secondary" hidden>Chiudi</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Ricevuta -->
+  <dialog id="dlg-receipt">
+    <pre id="receipt" class="receipt"></pre>
+    <div class="term-actions">
+      <button id="rcpt-print" class="ghost">Stampa</button>
+      <button id="rcpt-close" class="primary">Chiudi</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
