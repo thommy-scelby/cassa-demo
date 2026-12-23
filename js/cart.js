@@ -2,16 +2,23 @@
 
 export const VAT_RATE = 22; // IVA % (prezzi IVA inclusa)
 
+export const CATEGORIES = [
+  { id: "caffetteria", name: "Caffetteria", color: "#b45309" },
+  { id: "cucina", name: "Cucina", color: "#dc2626" },
+  { id: "bevande", name: "Bevande", color: "#0284c7" },
+  { id: "menu", name: "Menù", color: "#7c3aed" },
+];
+
 export const PRODUCTS = [
-  { id: "caffe", name: "Caffè", price: 120, emoji: "☕" },
-  { id: "cappuccino", name: "Cappuccino", price: 180, emoji: "🥛" },
-  { id: "cornetto", name: "Cornetto", price: 150, emoji: "🥐" },
-  { id: "panino", name: "Panino", price: 550, emoji: "🥪" },
-  { id: "insalata", name: "Insalata", price: 790, emoji: "🥗" },
-  { id: "pizza", name: "Pizza", price: 950, emoji: "🍕" },
-  { id: "acqua", name: "Acqua 0,5L", price: 100, emoji: "💧" },
-  { id: "vino", name: "Bottiglia di vino", price: 2400, emoji: "🍷" },
-  { id: "menu", name: "Menù degustazione", price: 6500, emoji: "🍽️" },
+  { id: "caffe", name: "Caffè", price: 120, cat: "caffetteria" },
+  { id: "cappuccino", name: "Cappuccino", price: 180, cat: "caffetteria" },
+  { id: "cornetto", name: "Cornetto", price: 150, cat: "caffetteria" },
+  { id: "panino", name: "Panino", price: 550, cat: "cucina" },
+  { id: "insalata", name: "Insalata", price: 790, cat: "cucina" },
+  { id: "pizza", name: "Pizza", price: 950, cat: "cucina" },
+  { id: "acqua", name: "Acqua 0,5L", price: 100, cat: "bevande" },
+  { id: "vino", name: "Bottiglia di vino", price: 2400, cat: "bevande" },
+  { id: "menu", name: "Menù degustazione", price: 6500, cat: "menu" },
 ];
 
 export class Cart {

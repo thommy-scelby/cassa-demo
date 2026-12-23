@@ -1,4 +1,4 @@
-import { Cart, PRODUCTS, VAT_RATE, eur } from "./cart.js";
+import { Cart, PRODUCTS, CATEGORIES, VAT_RATE, eur } from "./cart.js";
 import { createSimulatedClient } from "./pos-client.js";
 import { KlearlyPos } from "./klearly-client.js";
 import { loadSettings, saveSettings, clearSettings, validate, isConfigured, maskToken } from "./settings.js";
@@ -30,32 +30,85 @@ $("sim-speed").addEventListener("change", (e) => (sim.speed = Number(e.target.va
 $("btn-clearlog").addEventListener("click", () => (logEl.textContent = ""));
 $("btn-status").addEventListener("click", () => client.status());
 
-// ---------- Prodotti e carrello ----------
-const productsEl = $("products");
-for (const p of PRODUCTS) {
-  const b = document.createElement("button");
-  b.className = "product";
-  b.innerHTML = `<span class="e">${p.emoji}</span><span class="n">${p.name}</span><span class="p">${eur(p.price)}</span>`;
-  b.addEventListener("click", () => { cart.add(p.id); renderCart(); });
-  productsEl.append(b);
+// ---------- Navigazione tra sezioni ----------
+const VIEWS = ["cassa", "vendite", "pos"];
+function showView(name) {
+  for (const v of VIEWS) $("view-" + v).hidden = v !== name;
+  for (const b of document.querySelectorAll(".nav [data-view]")) b.setAttribute("aria-selected", String(b.dataset.view === name));
+  if (name !== "cassa") closeOrder();
+  window.scrollTo({ top: 0 });
 }
+for (const b of document.querySelectorAll(".nav [data-view]")) b.addEventListener("click", () => showView(b.dataset.view));
+
+// ---------- Prodotti, categorie e ricerca ----------
+const productsEl = $("products");
+const catColor = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.color]));
+let activeCat = "all";
+let query = "";
+
+function renderCategories() {
+  const wrap = $("cats");
+  wrap.replaceChildren();
+  for (const c of [{ id: "all", name: "Tutti" }, ...CATEGORIES]) {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "chip", textContent: c.name });
+    b.setAttribute("aria-pressed", String(c.id === activeCat));
+    b.addEventListener("click", () => { activeCat = c.id; renderCategories(); renderProducts(); });
+    wrap.append(b);
+  }
+}
+
+function renderProducts() {
+  const q = query.trim().toLowerCase();
+  const list = PRODUCTS.filter((p) => (activeCat === "all" || p.cat === activeCat) && p.name.toLowerCase().includes(q));
+  productsEl.replaceChildren();
+  for (const p of list) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "product";
+    b.dataset.id = p.id;
+    b.style.setProperty("--cat", catColor[p.cat]);
+    b.append(
+      Object.assign(document.createElement("span"), { className: "n", textContent: p.name }),
+      Object.assign(document.createElement("span"), { className: "p", textContent: eur(p.price) }),
+    );
+    b.addEventListener("click", () => { cart.add(p.id); renderCart(); });
+    productsEl.append(b);
+  }
+  $("no-results").hidden = list.length > 0;
+  renderQtyBadges();
+}
+
+function renderQtyBadges() {
+  for (const b of productsEl.querySelectorAll(".product")) {
+    b.querySelector(".q")?.remove();
+    const qty = cart.lines.get(b.dataset.id);
+    if (qty) b.append(Object.assign(document.createElement("span"), { className: "q", textContent: qty }));
+  }
+}
+$("search").addEventListener("input", (e) => { query = e.target.value; renderProducts(); });
+
+// ---------- Ordine (carrello) ----------
+const orderEl = $("order");
+const openOrder = () => { orderEl.classList.add("open"); $("scrim").hidden = false; };
+function closeOrder() { orderEl.classList.remove("open"); $("scrim").hidden = true; }
+$("cartbar").addEventListener("click", openOrder);
+$("order-close").addEventListener("click", closeOrder);
+$("scrim").addEventListener("click", closeOrder);
 
 function renderCart() {
   const ul = $("lines");
   ul.replaceChildren();
   for (const i of cart.items()) {
     const li = document.createElement("li");
-    const name = document.createElement("span");
-    name.textContent = `${i.emoji} ${i.name}`;
+    const name = Object.assign(document.createElement("span"), { textContent: i.name });
     const qty = document.createElement("span");
     qty.className = "qty";
-    const minus = Object.assign(document.createElement("button"), { textContent: "−", ariaLabel: `Rimuovi ${i.name}` });
-    const plus = Object.assign(document.createElement("button"), { textContent: "+", ariaLabel: `Aggiungi ${i.name}` });
+    const minus = Object.assign(document.createElement("button"), { type: "button", textContent: "−", ariaLabel: `Rimuovi ${i.name}` });
+    const plus = Object.assign(document.createElement("button"), { type: "button", textContent: "+", ariaLabel: `Aggiungi ${i.name}` });
     minus.onclick = () => { cart.remove(i.id); renderCart(); };
     plus.onclick = () => { cart.add(i.id); renderCart(); };
-    qty.append(minus, document.createTextNode(` ${i.qty} `), plus);
-    const tot = document.createElement("strong");
-    tot.textContent = eur(i.total);
+    qty.append(minus, document.createTextNode(String(i.qty)), plus);
+    const tot = Object.assign(document.createElement("strong"), { className: "t", textContent: eur(i.total) });
     li.append(name, qty, tot);
     ul.append(li);
   }
@@ -64,8 +117,19 @@ function renderCart() {
   $("vat").textContent = eur(cart.vatCents);
   $("total").textContent = eur(cart.totalCents);
   for (const id of ["btn-cash", "btn-card", "btn-clear"]) $(id).disabled = cart.isEmpty;
+
+  // barra riepilogo (telefono)
+  const count = cart.items().reduce((n, i) => n + i.qty, 0);
+  $("cartbar").hidden = cart.isEmpty;
+  $("cartbar-count").textContent = count === 1 ? "1 articolo" : `${count} articoli`;
+  $("cartbar-total").textContent = eur(cart.totalCents);
+  if (cart.isEmpty) closeOrder();
+  renderQtyBadges();
 }
 $("btn-clear").addEventListener("click", () => { cart.clear(); renderCart(); });
+
+renderCategories();
+renderProducts();
 
 // ---------- Registro vendite ----------
 const nextRef = () => "S" + String(sales.length + 1).padStart(4, "0");
@@ -94,32 +158,47 @@ function renderSales() {
   body.replaceChildren();
   for (const s of [...sales].reverse()) {
     const tr = document.createElement("tr");
+    const when = new Date(s.at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
     const cells = [
-      new Date(s.at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }),
-      s.ref,
-      s.method === "CARD" ? `💳 ${s.pos?.card?.scheme ?? "Carta"}` : "💶 Contanti",
-      eur(s.totalCents),
+      ["Ora", when],
+      ["Rif.", s.ref],
+      ["Info", `${when} · ${s.ref}`],
+      ["Metodo", s.method === "CARD" ? `Carta ${s.pos?.card?.scheme ?? ""}`.trim() : "Contanti"],
+      ["Importo", eur(s.totalCents)],
     ];
-    for (const c of cells) tr.append(Object.assign(document.createElement("td"), { textContent: c }));
-    tr.append(Object.assign(document.createElement("td"), {
+    for (const [label, text] of cells) {
+      const td = Object.assign(document.createElement("td"), { textContent: text });
+      td.dataset.label = label; // `dataset` è in sola lettura: si imposta a parte
+      tr.append(td);
+    }
+    const st = Object.assign(document.createElement("td"), {
       textContent: s.status === "OK" ? "Incassato" : "Stornato",
       className: s.status === "OK" ? "st-ok" : "st-void",
-    }));
+    });
+    st.dataset.label = "Stato";
+    tr.append(st);
     const actions = document.createElement("td");
-    const rb = Object.assign(document.createElement("button"), { textContent: "Ricevuta", className: "ghost small" });
+    const rb = Object.assign(document.createElement("button"), { type: "button", textContent: "Ricevuta", className: "ghost small" });
     rb.onclick = () => showReceipt(s);
     actions.append(rb);
     if (s.status === "OK" && s.method === "CARD") {
-      const vb = Object.assign(document.createElement("button"), { textContent: "Storno", className: "ghost small" });
+      const vb = Object.assign(document.createElement("button"), { type: "button", textContent: "Storno", className: "ghost small" });
       vb.onclick = () => voidSale(s, vb);
-      actions.append(" ", vb);
+      actions.append(vb);
     }
     tr.append(actions);
     body.append(tr);
   }
   const ok = sales.filter((s) => s.status === "OK");
   const sum = (m) => ok.filter((s) => s.method === m).reduce((t, s) => t + s.totalCents, 0);
-  $("summary").textContent = `Carta ${eur(sum("CARD"))} · Contanti ${eur(sum("CASH"))} · Totale ${eur(sum("CARD") + sum("CASH"))}`;
+  $("summary").replaceChildren(...[
+    ["Carta", sum("CARD")], ["Contanti", sum("CASH")], ["Totale", sum("CARD") + sum("CASH")],
+  ].map(([label, cents]) => {
+    const d = Object.assign(document.createElement("div"), { className: "stat" });
+    d.append(Object.assign(document.createElement("span"), { textContent: label }), Object.assign(document.createElement("strong"), { textContent: eur(cents) }));
+    return d;
+  }));
+  $("no-sales").hidden = sales.length > 0;
 }
 
 async function voidSale(sale, btn) {
@@ -158,6 +237,7 @@ function setTerminal({ icon, msg, card = "", cls = "", pulse = false }) {
 async function startCardPayment() {
   if (cart.isEmpty || paying) return;
   paying = true;
+  closeOrder();
   const amountCents = cart.totalCents;
   const transactionId = "TX" + Date.now();
   $("term-amount").textContent = eur(amountCents);
@@ -334,7 +414,8 @@ function applyMode(mode) {
   $("pos-mode").value = mode;
   $("sim-outcome").disabled = $("sim-speed").disabled = realMode;
   const badge = $("mode-badge");
-  badge.textContent = realMode ? "PRODUZIONE · PAGAMENTI REALI" : "DEMO · nessun pagamento reale";
+  badge.textContent = realMode ? "PRODUZIONE · REALE" : "DEMO";
+  badge.title = realMode ? "Pagamenti reali sul terminale Klearly" : "Nessun pagamento reale";
   badge.classList.toggle("live", realMode);
   $("pos-title-mode").textContent = realMode ? "(Klearly – reale)" : "(simulato)";
 }

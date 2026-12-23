@@ -2,83 +2,116 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cassa Demo – simulatore pagamento con carta</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Cassa Demo</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <header class="top">
-    <h1>🧾 Cassa Demo</h1>
-    <span class="badge" id="mode-badge">DEMO · nessun pagamento reale</span>
-    <button id="btn-settings" class="hdr-btn" type="button">⚙️ Impostazioni</button>
+  <header class="appbar">
+    <span class="brand">Cassa</span>
+    <span class="badge" id="mode-badge">DEMO</span>
+    <button id="btn-settings" class="settings-btn" type="button" aria-label="Impostazioni">
+      <span aria-hidden="true">⚙️</span><span class="label">Impostazioni</span>
+    </button>
   </header>
 
-  <main class="layout">
-    <section class="panel" aria-labelledby="h-prod">
-      <h2 id="h-prod">Prodotti</h2>
-      <div id="products" class="products"></div>
+  <nav class="nav" role="tablist" aria-label="Sezioni">
+    <button role="tab" data-view="cassa" aria-selected="true"><span class="ico" aria-hidden="true">🧾</span>Cassa</button>
+    <button role="tab" data-view="vendite" aria-selected="false"><span class="ico" aria-hidden="true">📋</span>Vendite</button>
+    <button role="tab" data-view="pos" aria-selected="false"><span class="ico" aria-hidden="true">💳</span>POS</button>
+  </nav>
+
+  <main>
+    <!-- CASSA -->
+    <section id="view-cassa" class="view cassa">
+      <div class="catalog">
+        <input id="search" class="search" type="search" placeholder="Cerca prodotto" autocomplete="off" aria-label="Cerca prodotto">
+        <div id="cats" class="chips" role="group" aria-label="Categorie"></div>
+        <div id="products" class="products"></div>
+        <p id="no-results" class="muted" hidden>Nessun prodotto trovato.</p>
+      </div>
+
+      <aside id="order" class="order" aria-labelledby="h-order">
+        <div class="order-head">
+          <h2 id="h-order">Ordine</h2>
+          <span class="spacer"></span>
+          <button id="btn-clear" class="link" type="button">Svuota</button>
+          <button id="order-close" class="link order-close" type="button" aria-label="Chiudi ordine">✕</button>
+        </div>
+        <ul id="lines" class="lines"></ul>
+        <p id="empty" class="muted empty">Tocca un prodotto per aggiungerlo.</p>
+        <dl class="totals">
+          <div><dt>Imponibile</dt><dd id="net">€ 0,00</dd></div>
+          <div><dt>IVA 22%</dt><dd id="vat">€ 0,00</dd></div>
+          <div class="grand"><dt>Totale</dt><dd id="total">€ 0,00</dd></div>
+        </dl>
+        <div class="pay">
+          <button id="btn-cash" class="btn secondary" type="button">Contanti</button>
+          <button id="btn-card" class="btn primary" type="button">Carta</button>
+        </div>
+      </aside>
+
+      <button id="cartbar" class="cartbar" type="button" hidden>
+        <span id="cartbar-count">0 articoli</span>
+        <strong id="cartbar-total">€ 0,00</strong>
+        <span class="go">Ordine ›</span>
+      </button>
+      <div id="scrim" class="scrim" hidden></div>
     </section>
 
-    <section class="panel ticket" aria-labelledby="h-ticket">
-      <h2 id="h-ticket">Scontrino</h2>
-      <ul id="lines" class="lines"></ul>
-      <p id="empty" class="muted">Nessun articolo. Tocca un prodotto per aggiungerlo.</p>
-      <dl class="totals">
-        <div><dt>Imponibile</dt><dd id="net">€ 0,00</dd></div>
-        <div><dt>IVA 22%</dt><dd id="vat">€ 0,00</dd></div>
-        <div class="grand"><dt>Totale</dt><dd id="total">€ 0,00</dd></div>
-      </dl>
-      <div class="actions">
-        <button id="btn-clear" class="ghost">Svuota</button>
-        <button id="btn-cash" class="secondary">💶 Contanti</button>
-        <button id="btn-card" class="primary">💳 Carta</button>
+    <!-- VENDITE -->
+    <section id="view-vendite" class="view" hidden>
+      <div class="view-head">
+        <h2>Vendite di oggi</h2>
+        <button id="btn-reset" class="link" type="button">Azzera giornata</button>
+      </div>
+      <div id="summary" class="stats"></div>
+      <table class="sales-table">
+        <thead><tr><th>Ora</th><th>Rif.</th><th>Metodo</th><th>Importo</th><th>Stato</th><th></th></tr></thead>
+        <tbody id="sales-body"></tbody>
+      </table>
+      <p id="no-sales" class="muted" hidden>Nessuna vendita registrata.</p>
+    </section>
+
+    <!-- POS -->
+    <section id="view-pos" class="view" hidden>
+      <div class="card">
+        <h2>Terminale POS <small id="pos-title-mode" class="muted">(simulato)</small></h2>
+        <label>Collegamento POS
+          <select id="pos-mode">
+            <option value="sim">Simulatore (demo)</option>
+            <option value="klearly">Klearly – PRODUZIONE (reale)</option>
+          </select>
+        </label>
+        <p class="muted pos-term">Terminale Klearly: <b id="pos-terminal">non configurato</b></p>
+        <div class="row2">
+          <label>Esito simulato
+            <select id="sim-outcome">
+              <option value="APPROVED">Approvato</option>
+              <option value="DECLINED">Rifiutato</option>
+              <option value="INSUFFICIENT_FUNDS">Fondi insufficienti</option>
+              <option value="PIN_WRONG">PIN errato</option>
+              <option value="TIMEOUT">Timeout host</option>
+            </select>
+          </label>
+          <label>Velocità
+            <select id="sim-speed">
+              <option value="1">Normale</option>
+              <option value="0.4">Veloce</option>
+              <option value="0">Istantanea</option>
+              <option value="2">Lenta</option>
+            </select>
+          </label>
+        </div>
+        <button id="btn-status" class="btn ghost" type="button">Verifica stato POS</button>
+      </div>
+      <div class="card">
+        <div class="view-head"><h3>Log messaggi</h3><button id="btn-clearlog" class="link" type="button">Pulisci</button></div>
+        <pre id="log" class="log" aria-live="polite"></pre>
       </div>
     </section>
-
-    <aside class="panel" aria-labelledby="h-pos">
-      <h2 id="h-pos">Terminale POS <small id="pos-title-mode">(simulato)</small></h2>
-      <label>Collegamento POS
-        <select id="pos-mode">
-          <option value="sim">Simulatore (demo)</option>
-          <option value="klearly">Klearly – PRODUZIONE (reale)</option>
-        </select>
-      </label>
-      <p class="muted pos-term">Terminale Klearly: <b id="pos-terminal">non configurato</b></p>
-      <label>Esito simulato
-        <select id="sim-outcome">
-          <option value="APPROVED">Approvato</option>
-          <option value="DECLINED">Rifiutato</option>
-          <option value="INSUFFICIENT_FUNDS">Fondi insufficienti</option>
-          <option value="PIN_WRONG">PIN errato</option>
-          <option value="TIMEOUT">Timeout host</option>
-        </select>
-      </label>
-      <label>Velocità
-        <select id="sim-speed">
-          <option value="1">Normale</option>
-          <option value="0.4">Veloce</option>
-          <option value="0">Istantanea</option>
-          <option value="2">Lenta</option>
-        </select>
-      </label>
-      <button id="btn-status" class="ghost">Verifica stato POS</button>
-      <h3>Log messaggi</h3>
-      <pre id="log" class="log" aria-live="polite"></pre>
-      <button id="btn-clearlog" class="ghost small">Pulisci log</button>
-    </aside>
   </main>
-
-  <section class="panel sales" aria-labelledby="h-sales">
-    <div class="sales-head">
-      <h2 id="h-sales">Vendite di oggi</h2>
-      <div id="summary" class="muted"></div>
-      <button id="btn-reset" class="ghost small">Azzera giornata</button>
-    </div>
-    <table>
-      <thead><tr><th>Ora</th><th>Rif.</th><th>Metodo</th><th>Importo</th><th>Stato</th><th></th></tr></thead>
-      <tbody id="sales-body"></tbody>
-    </table>
-  </section>
 
   <!-- Impostazioni Klearly -->
   <dialog id="dlg-settings">
@@ -87,14 +120,14 @@
       <p id="cfg-status" class="muted"></p>
       <label>X-Merchant-Token
         <span class="with-btn">
-          <input id="cfg-token" type="password" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Token inviato nell'header di ogni chiamata">
+          <input id="cfg-token" type="password" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Incolla il token">
           <button type="button" id="cfg-toggle" class="ghost small" aria-pressed="false">Mostra</button>
         </span>
         <small id="err-token" class="err"></small>
       </label>
       <label>Terminal ID (deviceId)
         <span class="with-btn">
-          <input id="cfg-terminal" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="POS su cui visualizzare lo scambio importo">
+          <input id="cfg-terminal" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="ID del POS">
           <button type="button" id="cfg-load" class="ghost small">Carica terminali</button>
         </span>
         <select id="cfg-devices" hidden aria-label="Terminali dell'account"></select>
