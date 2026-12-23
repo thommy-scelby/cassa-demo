@@ -37,7 +37,7 @@ test("pagamento riuscito: header, body, polling fino a Successful", async () => 
 
   assert.equal(calls[0].url, KLEARLY_BASE_URL + "/payments/sessions");
   assert.equal(calls[0].method, "POST");
-  assert.deepEqual(JSON.parse(calls[0].body), { transactionType: "Sale", amount: 1250, deviceId: "DEV-1" });
+  assert.deepEqual(JSON.parse(calls[0].body), { transactionType: "sale", amount: 1250, deviceId: "DEV-1" });
   for (const c of calls) assert.equal(c.headers["X-Merchant-Token"], "tok_secret");
   assert.equal(calls[1].url, KLEARLY_BASE_URL + "/payments/sessions/P1");
 });
@@ -56,7 +56,7 @@ test("stati finali negativi", async () => {
 test("mancia e sconto vanno nel body solo se positivi", async () => {
   const { pos, calls } = mk([{ status: 200, body: { paymentId: "P" } }, { status: 200, body: { status: "Successful" } }]);
   await pos.purchase({ ...req, tipCents: 100, discountCents: 0 });
-  assert.deepEqual(JSON.parse(calls[0].body), { transactionType: "Sale", amount: 1250, deviceId: "DEV-1", tip: 100 });
+  assert.deepEqual(JSON.parse(calls[0].body), { transactionType: "sale", amount: 1250, deviceId: "DEV-1", tip: 100 });
 });
 
 test("storno = Refund sullo stesso endpoint", async () => {
@@ -64,7 +64,7 @@ test("storno = Refund sullo stesso endpoint", async () => {
   const res = await pos.void(req);
   assert.equal(res.command, "VOID");
   assert.equal(res.result, "APPROVED");
-  assert.equal(JSON.parse(calls[0].body).transactionType, "Refund");
+  assert.equal(JSON.parse(calls[0].body).transactionType, "refund");
 });
 
 test("annullo durante il polling: PUT abort e stato Aborted", async () => {

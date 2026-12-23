@@ -2,7 +2,7 @@
 //   status(), purchase(req, onEvent), void(req), abort()
 // Endpoint (documento "Recap integrazione tecnica"):
 //   GET  /terminals                          elenco dispositivi (deviceId)
-//   POST /payments/sessions                  Sale / Refund -> paymentId
+//   POST /payments/sessions                  transactionType "sale" / "refund" (minuscolo!) -> paymentId
 //   GET  /payments/sessions/{paymentId}      status (polling)
 //   PUT  /payments/sessions/abort/{paymentId} annulla
 // Ogni chiamata porta l'header X-Merchant-Token. AMBIENTE: PRODUZIONE (pagamenti reali).
@@ -56,7 +56,7 @@ export class KlearlyPos {
     try {
       res = await this.fetchImpl(this.baseUrl + path, {
         method,
-        headers: { "X-Merchant-Token": merchantToken, "Content-Type": "application/json" },
+        headers: { "X-Merchant-Token": merchantToken, "Content-Type": "application/json", Accept: "application/json" },
         body: body ? JSON.stringify(body) : undefined,
       });
     } catch (e) {
@@ -108,12 +108,12 @@ export class KlearlyPos {
   }
 
   async purchase(req, onEvent = () => {}) {
-    return this.#run(req, "Sale", "PURCHASE", onEvent);
+    return this.#run(req, "sale", "PURCHASE", onEvent);
   }
 
-  /** Storno = Create Payment Session con transactionType Refund. */
+  /** Storno = Create Payment Session con transactionType refund. */
   async void(req, onEvent = () => {}) {
-    return this.#run(req, "Refund", "VOID", onEvent);
+    return this.#run(req, "refund", "VOID", onEvent);
   }
 
   abort() {
@@ -134,7 +134,7 @@ export class KlearlyPos {
     try {
       onEvent({ stage: "WAIT_CARD", message: "Invio al terminale…" });
       const body = { transactionType, amount: req.amountCents, deviceId: terminalId };
-      if (transactionType === "Sale") {
+      if (transactionType === "sale") {
         if (req.tipCents > 0) body.tip = req.tipCents;
         if (req.discountCents > 0) body.discount = req.discountCents;
       }
