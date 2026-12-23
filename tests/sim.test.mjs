@@ -41,3 +41,17 @@ test("carrello: totali e IVA in centesimi", () => {
   c.remove("panino");
   assert.equal(c.totalCents, 240);
 });
+
+import { validate, maskToken, authHeaders, isConfigured } from "../js/settings.js";
+
+test("impostazioni Klearly: validazione, maschera, header", () => {
+  assert.equal(validate({}).ok, false);
+  assert.equal(validate({ merchantToken: "a b", terminalId: "T1" }).errors.merchantToken, "Il token non può contenere spazi");
+  const r = validate({ merchantToken: "  tok_12345678  ", terminalId: " T-001 " });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.value, { merchantToken: "tok_12345678", terminalId: "T-001" });
+  assert.equal(maskToken("tok_12345678"), "••••5678");
+  assert.equal(maskToken("abc"), "•••");
+  assert.deepEqual(authHeaders(r.value), { "X-Merchant-Token": "tok_12345678" });
+  assert.equal(isConfigured({ merchantToken: "x", terminalId: "" }), false);
+});

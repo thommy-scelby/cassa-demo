@@ -36,6 +36,7 @@
 
     <aside class="panel" aria-labelledby="h-pos">
       <h2 id="h-pos">Terminale POS <small>(simulato)</small></h2>
+      <p class="muted pos-term">Terminale Klearly: <b id="pos-terminal">non configurato</b></p>
       <label>Esito simulato
         <select id="sim-outcome">
           <option value="APPROVED">Approvato</option>
@@ -70,6 +71,33 @@
       <thead><tr><th>Ora</th><th>Rif.</th><th>Metodo</th><th>Importo</th><th>Stato</th><th></th></tr></thead>
       <tbody id="sales-body"></tbody>
     </table>
+  </section>
+
+  <section class="panel config" aria-labelledby="h-config">
+    <div class="sales-head">
+      <h2 id="h-config">Configurazione Klearly</h2>
+      <div id="cfg-status" class="muted"></div>
+    </div>
+    <form id="cfg-form" class="cfg-grid" autocomplete="off" novalidate>
+      <label>X-Merchant-Token
+        <span class="with-btn">
+          <input id="cfg-token" type="password" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Token inviato nell'header di ogni chiamata">
+          <button type="button" id="cfg-toggle" class="ghost small" aria-pressed="false">Mostra</button>
+        </span>
+        <small id="err-token" class="err"></small>
+      </label>
+      <label>Terminal ID
+        <input id="cfg-terminal" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="POS su cui visualizzare lo scambio importo">
+        <small id="err-terminal" class="err"></small>
+      </label>
+      <div class="cfg-actions">
+        <label class="check"><input id="cfg-remember" type="checkbox"> Ricorda su questo browser</label>
+        <button type="submit" class="primary">Salva</button>
+        <button type="button" id="cfg-clear" class="ghost">Cancella</button>
+      </div>
+    </form>
+    <p class="muted small-note">Il token resta solo nel tuo browser e non viene mai scritto nel codice o nel repository.
+      Senza "Ricorda" si cancella alla chiusura della scheda. Non usarlo su computer condivisi.</p>
   </section>
 
   <!-- Finestra pagamento carta -->

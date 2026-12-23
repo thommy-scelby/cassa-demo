@@ -1,5 +1,6 @@
 import { Cart, PRODUCTS, VAT_RATE, eur } from "./cart.js";
 import { createSimulatedClient } from "./pos-client.js";
+import { loadSettings, saveSettings, clearSettings, validate, isConfigured, maskToken } from "./settings.js";
 
 const $ = (id) => document.getElementById(id);
 const cart = new Cart();
@@ -239,3 +240,57 @@ $("btn-reset").addEventListener("click", () => {
 
 renderCart();
 renderSales();
+
+// ---------- Configurazione Klearly (X-Merchant-Token + Terminal ID) ----------
+// `klearly` è lo stato letto dalle future chiamate API (token negli header, terminale per lo scambio importo).
+const { settings: initial, remembered } = loadSettings();
+export const klearly = { ...initial };
+
+function renderConfigStatus() {
+  const ok = isConfigured(klearly);
+  $("cfg-status").textContent = ok
+    ? `✅ Configurato · terminale ${klearly.terminalId} · token ${maskToken(klearly.merchantToken)}`
+    : "⚠️ Non configurato";
+  $("pos-terminal").textContent = klearly.terminalId || "non configurato";
+}
+
+function showErrors(errors = {}) {
+  $("err-token").textContent = errors.merchantToken ?? "";
+  $("err-terminal").textContent = errors.terminalId ?? "";
+  $("cfg-token").setAttribute("aria-invalid", String(!!errors.merchantToken));
+  $("cfg-terminal").setAttribute("aria-invalid", String(!!errors.terminalId));
+}
+
+$("cfg-token").value = klearly.merchantToken;
+$("cfg-terminal").value = klearly.terminalId;
+$("cfg-remember").checked = remembered;
+renderConfigStatus();
+
+$("cfg-toggle").addEventListener("click", (e) => {
+  const input = $("cfg-token");
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  e.currentTarget.textContent = show ? "Nascondi" : "Mostra";
+  e.currentTarget.setAttribute("aria-pressed", String(show));
+});
+
+$("cfg-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const r = validate({ merchantToken: $("cfg-token").value, terminalId: $("cfg-terminal").value });
+  showErrors(r.errors);
+  if (!r.ok) return;
+  Object.assign(klearly, r.value);
+  const stored = saveSettings(r.value, $("cfg-remember").checked);
+  renderConfigStatus();
+  if (!stored) $("cfg-status").textContent += " (non salvabile nel browser: resta solo in questa pagina)";
+});
+
+$("cfg-clear").addEventListener("click", () => {
+  clearSettings();
+  Object.assign(klearly, { merchantToken: "", terminalId: "" });
+  $("cfg-form").reset();
+  $("cfg-token").type = "password";
+  $("cfg-toggle").textContent = "Mostra";
+  showErrors();
+  renderConfigStatus();
+});
