@@ -1,4 +1,5 @@
 // Logica del carrello. Tutti gli importi in centesimi (interi) per evitare errori di arrotondamento.
+// Per ora ogni articolo costa 1 centesimo (prova su terminale reale).
 
 export const VAT_RATE = 22; // IVA % (prezzi IVA inclusa)
 
@@ -10,15 +11,15 @@ export const CATEGORIES = [
 ];
 
 export const PRODUCTS = [
-  { id: "caffe", name: "Caffè", price: 120, cat: "caffetteria" },
-  { id: "cappuccino", name: "Cappuccino", price: 180, cat: "caffetteria" },
-  { id: "cornetto", name: "Cornetto", price: 150, cat: "caffetteria" },
-  { id: "panino", name: "Panino", price: 550, cat: "cucina" },
-  { id: "insalata", name: "Insalata", price: 790, cat: "cucina" },
-  { id: "pizza", name: "Pizza", price: 950, cat: "cucina" },
-  { id: "acqua", name: "Acqua 0,5L", price: 100, cat: "bevande" },
-  { id: "vino", name: "Bottiglia di vino", price: 2400, cat: "bevande" },
-  { id: "menu", name: "Menù degustazione", price: 6500, cat: "menu" },
+  { id: "caffe", name: "Caffè", price: 1, cat: "caffetteria" },
+  { id: "cappuccino", name: "Cappuccino", price: 1, cat: "caffetteria" },
+  { id: "cornetto", name: "Cornetto", price: 1, cat: "caffetteria" },
+  { id: "panino", name: "Panino", price: 1, cat: "cucina" },
+  { id: "insalata", name: "Insalata", price: 1, cat: "cucina" },
+  { id: "pizza", name: "Pizza", price: 1, cat: "cucina" },
+  { id: "acqua", name: "Acqua 0,5L", price: 1, cat: "bevande" },
+  { id: "vino", name: "Bottiglia di vino", price: 1, cat: "bevande" },
+  { id: "menu", name: "Menù degustazione", price: 1, cat: "menu" },
 ];
 
 export class Cart {

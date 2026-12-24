@@ -85,7 +85,7 @@ test("annullo durante il polling: PUT abort e stato Aborted", async () => {
 test("errori: token non valido, rete/CORS, terminale mancante, importo", async () => {
   let r = await mk([{ status: 401, body: {} }]).pos.purchase(req);
   assert.equal(r.result, "ERROR");
-  assert.match(r.message, /Token non valido/);
+  assert.match(r.message, /Token del commerciante/);
 
   r = await mk([{ throw: true }]).pos.purchase(req);
   assert.match(r.message, /proxy Klearly/);
@@ -113,11 +113,11 @@ test("timeout: tenta l'annullo e segnala esito non confermato", async () => {
   }
 });
 
-test("elenco terminali con token passato a mano e status", async () => {
+test("elenco terminali e status", async () => {
   const { pos, calls } = mk([{ status: 200, body: [{ deviceId: "DEV-1" }, { deviceId: "DEV-2" }] }]);
-  const list = await pos.listTerminals("altro_token");
+  const list = await pos.listTerminals();
   assert.equal(list.length, 2);
-  assert.equal(calls[0].headers["X-Merchant-Token"], "altro_token");
+  assert.equal(calls[0].method, "GET");
 
   const st = await mk([{ status: 200, body: [{ deviceId: "DEV-1" }] }]).pos.status();
   assert.equal(st.result, "OK");
@@ -168,4 +168,12 @@ test("se l'annullo viene rifiutato si continua a seguire il pagamento", async ()
   const p = pos.purchase(req);
   setTimeout(() => pos.abort(), 10);
   assert.equal((await p).result, "APPROVED");
+});
+
+test("senza token nelle impostazioni l'header non viene inviato (lo aggiunge il proxy)", async () => {
+  const m = mockFetch([{ status: 200, body: { paymentId: "P" } }, { status: 200, body: { status: "Successful" } }]);
+  const pos = new KlearlyPos({ getSettings: () => ({ terminalId: "DEV-1" }), fetchImpl: m.fn, pollMs: 1 });
+  assert.equal((await pos.purchase({ transactionId: "T", amountCents: 1 })).result, "APPROVED");
+  for (const c of m.calls) assert.equal("X-Merchant-Token" in c.headers, false);
+  assert.deepEqual(JSON.parse(m.calls[0].body), { transactionType: "sale", amount: 1, deviceId: "DEV-1" });
 });

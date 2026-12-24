@@ -1,7 +1,5 @@
 // Livello di astrazione tra la cassa e il POS.
-// Oggi: solo simulatore. Domani: BridgePos (HTTP verso un bridge locale che
-// parla il protocollo del terminale reale). La cassa non deve cambiare.
-import { SimulatedPos } from "./pos-simulator.js";
+// La cassa parla solo con questa interfaccia (status, purchase, void, abort).
 
 /**
  * Avvolge un POS qualsiasi e registra ogni messaggio in un log osservabile.
@@ -44,9 +42,4 @@ export class PosClient {
     this.#log("ECR → POS", { command: "ABORT" });
     this.pos.abort();
   }
-}
-
-export function createSimulatedClient(onLog, options) {
-  const sim = new SimulatedPos(options);
-  return { client: new PosClient(sim, onLog), sim };
 }

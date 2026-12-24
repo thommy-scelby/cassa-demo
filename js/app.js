@@ -1,14 +1,15 @@
 import { Cart, PRODUCTS, CATEGORIES, VAT_RATE, eur } from "./cart.js";
-import { createSimulatedClient } from "./pos-client.js";
+import { PosClient } from "./pos-client.js";
 import { KlearlyPos } from "./klearly-client.js";
-import { loadSettings, saveSettings, clearSettings, validate, isConfigured, maskToken } from "./settings.js";
+import { ICONS as PRODUCT_ICONS } from "./icons.js";
+import { loadSettings, saveSettings, clearSettings, validate, isConfigured, removeLegacyData } from "./settings.js";
 
 const $ = (id) => document.getElementById(id);
 const cart = new Cart();
-let realMode = false; // true = chiamate reali a Klearly (produzione)
+removeLegacyData(); // pulisce dati e token salvati dalle versioni precedenti
 
 // ---------- Persistenza vendite (solo comodità: se non disponibile, restano in memoria) ----------
-const KEY = "cassa-demo:sales";
+const KEY = "cassa:sales";
 let sales = [];
 try { sales = JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch { sales = []; }
 const saveSales = () => { try { localStorage.setItem(KEY, JSON.stringify(sales)); } catch { /* ignora */ } };
@@ -24,12 +25,13 @@ function onLog({ at, direction, payload }) {
   logEl.scrollTop = logEl.scrollHeight;
 }
 
-const { client, sim } = createSimulatedClient(onLog);
-$("sim-outcome").addEventListener("change", (e) => (sim.outcome = e.target.value));
-$("sim-speed").addEventListener("change", (e) => (sim.speed = Number(e.target.value)));
-$("btn-clearlog").addEventListener("click", () => (logEl.textContent = ""));
-$("btn-status").addEventListener("click", () => client.status());
-
+// Impostazioni (Terminal ID) lette dalle chiamate API. Il token lo aggiunge il proxy.
+export const klearly = { ...loadSettings() };
+const klearlyPos = new KlearlyPos({
+  getSettings: () => klearly,
+  onHttp: (h) => onLog({ at: new Date(), direction: "HTTP", payload: h }),
+});
+const client = new PosClient(klearlyPos, onLog);
 // ---------- Navigazione tra sezioni ----------
 const VIEWS = ["cassa", "vendite", "pos"];
 function showView(name) {
@@ -67,7 +69,10 @@ function renderProducts() {
     b.className = "product";
     b.dataset.id = p.id;
     b.style.setProperty("--cat", catColor[p.cat]);
+    const ic = Object.assign(document.createElement("span"), { className: "ic" });
+    ic.innerHTML = PRODUCT_ICONS[p.id] ?? ""; // SVG statici definiti in icons.js
     b.append(
+      ic,
       Object.assign(document.createElement("span"), { className: "n", textContent: p.name }),
       Object.assign(document.createElement("span"), { className: "p", textContent: eur(p.price) }),
     );
@@ -181,11 +186,6 @@ function renderSales() {
     const rb = Object.assign(document.createElement("button"), { type: "button", textContent: "Ricevuta", className: "ghost small" });
     rb.onclick = () => showReceipt(s);
     actions.append(rb);
-    if (s.status === "OK" && s.method === "CARD") {
-      const vb = Object.assign(document.createElement("button"), { type: "button", textContent: "Storno", className: "ghost small" });
-      vb.onclick = () => voidSale(s, vb);
-      actions.append(vb);
-    }
     tr.append(actions);
     body.append(tr);
   }
@@ -199,22 +199,6 @@ function renderSales() {
     return d;
   }));
   $("no-sales").hidden = sales.length > 0;
-}
-
-async function voidSale(sale, btn) {
-  if (realMode && !confirm(`Rimborso REALE di ${eur(sale.totalCents)} sul terminale Klearly. Procedere?`)) return;
-  btn.disabled = true;
-  btn.textContent = "Storno in corso…";
-  const res = await client.void({ transactionId: sale.pos.transactionId, amountCents: sale.totalCents });
-  btn.textContent = "Storno";
-  if (res.result === "APPROVED") {
-    sale.status = "VOID";
-    saveSales();
-    renderSales();
-  } else {
-    alert("Storno non riuscito: " + res.message);
-    btn.disabled = false;
-  }
 }
 
 // ---------- Contanti ----------
@@ -236,6 +220,10 @@ function setTerminal({ icon, msg, card = "", cls = "", pulse = false }) {
 
 async function startCardPayment() {
   if (cart.isEmpty || paying) return;
+  if (!isConfigured(klearly)) {
+    alert("Scegli prima il POS nelle Impostazioni.");
+    return openSettings();
+  }
   paying = true;
   closeOrder();
   const amountCents = cart.totalCents;
@@ -297,9 +285,7 @@ function showReceipt(s) {
   const w = 34;
   const row = (l, r) => l + " ".repeat(Math.max(1, w - l.length - r.length)) + r;
   const lines = [
-    "      CASSA DEMO S.R.L.".padEnd(w),
-    "   Via Finta 1 - 00100 Roma",
-    "   P.IVA 00000000000 (fittizia)",
+    "CASSA".padStart(Math.floor((w + 5) / 2)),
     "-".repeat(w),
     ...s.items.map((i) => row(`${i.qty} x ${i.name}`, eur(i.qty * i.price))),
     "-".repeat(w),
@@ -316,8 +302,7 @@ function showReceipt(s) {
     if (s.pos.stan) lines.push(row("STAN/RRN", `${s.pos.stan}/${s.pos.rrn}`));
     if (s.pos.paymentId) lines.push(row("Rif. Klearly", String(s.pos.paymentId).slice(-14)));
   }
-  if (s.status !== "OK") lines.push("", "*** TRANSAZIONE STORNATA ***");
-  lines.push("", `${s.ref}  ${new Date(s.at).toLocaleString("it-IT")}`, "", "  DOCUMENTO NON FISCALE - DEMO");
+  lines.push("", `${s.ref}  ${new Date(s.at).toLocaleString("it-IT")}`, "", "      DOCUMENTO NON FISCALE");
   $("receipt").textContent = lines.join("\n");
   rdlg.showModal();
 }
@@ -334,33 +319,23 @@ $("btn-reset").addEventListener("click", () => {
 renderCart();
 renderSales();
 
-// ---------- Impostazioni Klearly (X-Merchant-Token + Terminal ID), sempre salvate nel browser ----------
-// `klearly` è lo stato letto dalle chiamate API (token negli header, terminale nel deviceId).
-export const klearly = { ...loadSettings() };
+// ---------- Impostazioni: solo il POS (Terminal ID), sempre salvato nel browser ----------
 const sdlg = $("dlg-settings");
 
 function renderConfigStatus() {
   const ok = isConfigured(klearly);
-  $("cfg-status").textContent = ok
-    ? `✅ Configurato · terminale ${klearly.terminalId} · token ${maskToken(klearly.merchantToken)}`
-    : "⚠️ Non configurato: inserisci token e Terminal ID";
+  $("cfg-status").textContent = ok ? `✅ POS selezionato: ${klearly.terminalId}` : "⚠️ Scegli il POS su cui inviare i pagamenti";
   $("pos-terminal").textContent = klearly.terminalId || "non configurato";
   $("btn-settings").classList.toggle("needs", !ok);
 }
 
 function showErrors(errors = {}) {
-  $("err-token").textContent = errors.merchantToken ?? "";
   $("err-terminal").textContent = errors.terminalId ?? "";
-  $("cfg-token").setAttribute("aria-invalid", String(!!errors.merchantToken));
   $("cfg-terminal").setAttribute("aria-invalid", String(!!errors.terminalId));
 }
 
 function openSettings() {
-  $("cfg-token").value = klearly.merchantToken;
   $("cfg-terminal").value = klearly.terminalId;
-  $("cfg-token").type = "password";
-  $("cfg-toggle").textContent = "Mostra";
-  $("cfg-toggle").setAttribute("aria-pressed", "false");
   $("cfg-devices").hidden = true;
   showErrors();
   renderConfigStatus();
@@ -371,17 +346,9 @@ renderConfigStatus();
 $("btn-settings").addEventListener("click", openSettings);
 $("cfg-close").addEventListener("click", () => sdlg.close());
 
-$("cfg-toggle").addEventListener("click", (e) => {
-  const input = $("cfg-token");
-  const show = input.type === "password";
-  input.type = show ? "text" : "password";
-  e.currentTarget.textContent = show ? "Nascondi" : "Mostra";
-  e.currentTarget.setAttribute("aria-pressed", String(show));
-});
-
 $("cfg-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const r = validate({ merchantToken: $("cfg-token").value, terminalId: $("cfg-terminal").value });
+  const r = validate({ terminalId: $("cfg-terminal").value });
   showErrors(r.errors);
   if (!r.ok) return;
   Object.assign(klearly, r.value);
@@ -393,67 +360,30 @@ $("cfg-form").addEventListener("submit", (e) => {
 
 $("cfg-clear").addEventListener("click", () => {
   clearSettings();
-  Object.assign(klearly, { merchantToken: "", terminalId: "" });
-  $("cfg-token").value = "";
+  Object.assign(klearly, { terminalId: "" });
   $("cfg-terminal").value = "";
   $("cfg-devices").hidden = true;
   showErrors();
   renderConfigStatus();
-  if (realMode) applyMode("sim"); // senza credenziali si torna al simulatore
 });
-
-// ---------- Collegamento POS: simulatore oppure Klearly (produzione) ----------
-const klearlyPos = new KlearlyPos({
-  getSettings: () => klearly,
-  onHttp: (h) => onLog({ at: new Date(), direction: "HTTP", payload: h }),
-});
-
-function applyMode(mode) {
-  realMode = mode === "klearly";
-  client.pos = realMode ? klearlyPos : sim;
-  $("pos-mode").value = mode;
-  $("sim-outcome").disabled = $("sim-speed").disabled = realMode;
-  const badge = $("mode-badge");
-  badge.textContent = realMode ? "PRODUZIONE · REALE" : "DEMO";
-  badge.title = realMode ? "Pagamenti reali sul terminale Klearly" : "Nessun pagamento reale";
-  badge.classList.toggle("live", realMode);
-  $("pos-title-mode").textContent = realMode ? "(Klearly – reale)" : "(simulato)";
-}
-
-$("pos-mode").addEventListener("change", (e) => {
-  const mode = e.target.value;
-  if (mode === "klearly") {
-    if (!isConfigured(klearly)) {
-      applyMode("sim");
-      alert("Inserisci prima X-Merchant-Token e Terminal ID nelle Impostazioni.");
-      return openSettings();
-    }
-    if (!confirm("Passi all'ambiente di PRODUZIONE Klearly.\nOgni pagamento con carta e ogni storno saranno REALI.\nContinuare?")) return applyMode("sim");
-  }
-  applyMode(mode);
-});
-applyMode("sim"); // si parte sempre dal simulatore
-
 
 // ---------- Carica terminali (GET /terminals) ----------
 $("cfg-load").addEventListener("click", async () => {
-  const token = $("cfg-token").value.trim();
   const sel = $("cfg-devices");
-  showErrors(token ? {} : { merchantToken: "Inserisci il token per caricare i terminali" });
-  if (!token) return;
   const btn = $("cfg-load");
   btn.disabled = true;
   btn.textContent = "Carico…";
   try {
-    const list = await klearlyPos.listTerminals(token);
+    const list = await klearlyPos.listTerminals();
     sel.replaceChildren(new Option(list.length ? "Scegli un terminale…" : "Nessun terminale trovato", ""));
     for (const d of list) {
       const extra = d.name ?? d.deviceName ?? d.serialNumber ?? "";
       sel.append(new Option(extra ? `${extra} – ${d.deviceId}` : d.deviceId, d.deviceId));
     }
     sel.hidden = false;
+    showErrors();
   } catch (e) {
-    showErrors({ merchantToken: e.message });
+    showErrors({ terminalId: e.message });
   } finally {
     btn.disabled = false;
     btn.textContent = "Carica terminali";
@@ -462,3 +392,6 @@ $("cfg-load").addEventListener("click", async () => {
 $("cfg-devices").addEventListener("change", (e) => {
   if (e.target.value) $("cfg-terminal").value = e.target.value;
 });
+
+$("btn-clearlog").addEventListener("click", () => (logEl.textContent = ""));
+$("btn-status").addEventListener("click", () => client.status());

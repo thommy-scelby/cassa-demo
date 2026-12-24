@@ -42,7 +42,7 @@ select:focus, input:focus { outline: 2px solid var(--accent); outline-offset: -1
 }
 .brand { font-weight: 800; font-size: 18px; letter-spacing: -.02em; }
 .badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: #fef3c7; color: #92400e; white-space: nowrap; }
-.badge.live { background: var(--ko); color: #fff; }
+.badge.live { background: #fee2e2; color: #991b1b; }
 .settings-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; border-color: var(--line); background: var(--surface); }
 .settings-btn.needs { background: #fef3c7; border-color: #f59e0b; }
 
@@ -64,12 +64,13 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px; }
 
 .products { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .product {
-  position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
-  min-height: 92px; padding: 12px 12px 12px 18px; text-align: left;
+  position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  min-height: 130px; padding: 12px 12px 12px 18px; text-align: left;
   background: var(--surface); border-color: var(--line); border-radius: var(--r);
 }
 .product::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: var(--cat, var(--line)); }
 .product:active { background: #f3f4f6; transform: scale(.985); }
+.product .ic { display: block; color: var(--cat, var(--muted)); line-height: 0; }
 .product .n { font-weight: 600; }
 .product .p { color: var(--muted); font-variant-numeric: tabular-nums; }
 .product .q { position: absolute; top: 8px; right: 8px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 700; line-height: 24px; text-align: center; }

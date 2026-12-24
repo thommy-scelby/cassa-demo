@@ -1,4 +1,4 @@
-// Client per le API Klearly "POS to App". Stessa interfaccia del simulatore:
+// Client per le API Klearly "POS to App": status(), purchase(req, onEvent), void(req), abort().
 //   status(), purchase(req, onEvent), void(req), abort()
 // Endpoint (documento "Recap integrazione tecnica"):
 //   GET  /terminals                          elenco dispositivi (deviceId)
@@ -62,14 +62,19 @@ export class KlearlyPos {
 
   // ---------- HTTP ----------
   async #request(method, path, { body, token } = {}) {
+    // Di norma il token lo aggiunge il proxy (segreto lato server). Se è presente in `getSettings`
+    // (uso diretto o sviluppo) viene inviato nell'header X-Merchant-Token.
     const merchantToken = token ?? this.getSettings().merchantToken;
-    if (!merchantToken) throw new KlearlyError("X-Merchant-Token non configurato");
     this.onHttp({ request: `${method} ${path}`, body: body ?? undefined });
     let res;
     try {
       res = await this.fetchImpl(this.baseUrl + path, {
         method,
-        headers: { "X-Merchant-Token": merchantToken, "Content-Type": "application/json", Accept: "application/json" },
+        headers: {
+          ...(merchantToken ? { "X-Merchant-Token": merchantToken } : {}),
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
         body: body ? JSON.stringify(body) : undefined,
       });
     } catch (e) {
@@ -86,7 +91,7 @@ export class KlearlyPos {
     this.onHttp({ response: `${method} ${path}`, status: res.status, body: data });
     if (!res.ok) {
       const msg =
-        res.status === 401 || res.status === 403 ? "Token non valido o non autorizzato" :
+        res.status === 401 || res.status === 403 ? "Token del commerciante non valido o non configurato nel proxy" :
         res.status === 404 ? "Risorsa non trovata (controlla Terminal ID)" :
         `Errore Klearly (HTTP ${res.status})`;
       throw new KlearlyError(msg, { status: res.status, body: data });
@@ -94,9 +99,9 @@ export class KlearlyPos {
     return data;
   }
 
-  /** Elenco dispositivi. Si può passare un token non ancora salvato. */
-  async listTerminals(token) {
-    const data = await this.#request("GET", "/terminals", { token });
+  /** Elenco dispositivi dell'account. */
+  async listTerminals() {
+    const data = await this.#request("GET", "/terminals");
     return Array.isArray(data) ? data : [];
   }
 

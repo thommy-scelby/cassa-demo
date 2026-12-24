@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <title>Cassa Demo</title>
+  <title>Cassa</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="appbar">
     <span class="brand">Cassa</span>
-    <span class="badge" id="mode-badge">DEMO</span>
+    <span class="badge live" title="Pagamenti reali sul terminale Klearly">PRODUZIONE</span>
     <button id="btn-settings" class="settings-btn" type="button" aria-label="Impostazioni">
       <span aria-hidden="true">⚙️</span><span class="label">Impostazioni</span>
     </button>
@@ -77,33 +77,8 @@
     <!-- POS -->
     <section id="view-pos" class="view" hidden>
       <div class="card">
-        <h2>Terminale POS <small id="pos-title-mode" class="muted">(simulato)</small></h2>
-        <label>Collegamento POS
-          <select id="pos-mode">
-            <option value="sim">Simulatore (demo)</option>
-            <option value="klearly">Klearly – PRODUZIONE (reale)</option>
-          </select>
-        </label>
-        <p class="muted pos-term">Terminale Klearly: <b id="pos-terminal">non configurato</b></p>
-        <div class="row2">
-          <label>Esito simulato
-            <select id="sim-outcome">
-              <option value="APPROVED">Approvato</option>
-              <option value="DECLINED">Rifiutato</option>
-              <option value="INSUFFICIENT_FUNDS">Fondi insufficienti</option>
-              <option value="PIN_WRONG">PIN errato</option>
-              <option value="TIMEOUT">Timeout host</option>
-            </select>
-          </label>
-          <label>Velocità
-            <select id="sim-speed">
-              <option value="1">Normale</option>
-              <option value="0.4">Veloce</option>
-              <option value="0">Istantanea</option>
-              <option value="2">Lenta</option>
-            </select>
-          </label>
-        </div>
+        <h2>Terminale POS <small class="muted">(Klearly · produzione)</small></h2>
+        <p class="pos-term">POS selezionato: <b id="pos-terminal">non configurato</b></p>
         <button id="btn-status" class="btn ghost" type="button">Verifica stato POS</button>
       </div>
       <div class="card">
@@ -113,19 +88,12 @@
     </section>
   </main>
 
-  <!-- Impostazioni Klearly -->
+  <!-- Impostazioni -->
   <dialog id="dlg-settings">
     <form id="cfg-form" class="settings" autocomplete="off" novalidate>
-      <h2>⚙️ Impostazioni Klearly</h2>
+      <h2>⚙️ Impostazioni</h2>
       <p id="cfg-status" class="muted"></p>
-      <label>X-Merchant-Token
-        <span class="with-btn">
-          <input id="cfg-token" type="password" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Incolla il token">
-          <button type="button" id="cfg-toggle" class="ghost small" aria-pressed="false">Mostra</button>
-        </span>
-        <small id="err-token" class="err"></small>
-      </label>
-      <label>Terminal ID (deviceId)
+      <label>POS per lo scambio importo (Terminal ID)
         <span class="with-btn">
           <input id="cfg-terminal" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="ID del POS">
           <button type="button" id="cfg-load" class="ghost small">Carica terminali</button>
@@ -133,7 +101,7 @@
         <select id="cfg-devices" hidden aria-label="Terminali dell'account"></select>
         <small id="err-terminal" class="err"></small>
       </label>
-      <p class="muted small-note">Token e Terminal ID vengono salvati su questo browser e non sono mai nel codice o nel repository. Non usarli su computer condivisi.</p>
+      <p class="muted small-note">Il POS scelto viene salvato su questo browser.</p>
       <div class="cfg-actions">
         <button type="button" id="cfg-clear" class="ghost">Cancella</button>
         <span class="spacer"></span>
