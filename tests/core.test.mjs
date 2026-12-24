@@ -4,10 +4,10 @@ import { Cart, PRODUCTS, CATEGORIES } from "../js/cart.js";
 import { ICONS } from "../js/icons.js";
 import { validate, isConfigured } from "../js/settings.js";
 
-test("tutti gli articoli costano 1 centesimo e hanno categoria e icona", () => {
+test("tutti gli articoli costano 15 centesimi e hanno categoria e icona", () => {
   const cats = new Set(CATEGORIES.map((c) => c.id));
   for (const p of PRODUCTS) {
-    assert.equal(p.price, 1, p.id);
+    assert.equal(p.price, 15, p.id);
     assert.ok(cats.has(p.cat), `categoria di ${p.id}`);
     assert.match(ICONS[p.id] ?? "", /^<svg /, `icona di ${p.id}`);
   }
@@ -16,10 +16,10 @@ test("tutti gli articoli costano 1 centesimo e hanno categoria e icona", () => {
 test("carrello: totali in centesimi e IVA", () => {
   const c = new Cart();
   c.add("caffe"); c.add("caffe"); c.add("panino");
-  assert.equal(c.totalCents, 3);
+  assert.equal(c.totalCents, 45);
   assert.equal(c.netCents + c.vatCents, c.totalCents);
   c.remove("panino");
-  assert.equal(c.totalCents, 2);
+  assert.equal(c.totalCents, 30);
   c.clear();
   assert.equal(c.isEmpty, true);
   assert.equal(c.totalCents, 0);
