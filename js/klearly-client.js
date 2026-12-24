@@ -23,6 +23,12 @@ const STATUS_ALIASES = {
 };
 export const normalizeStatus = (raw) => STATUS_ALIASES[String(raw ?? "").toLowerCase().replace(/[\s_-]/g, "")] ?? null;
 
+function detail(d) {
+  if (!d) return "";
+  const t = typeof d === "string" ? d : (d.message || d.error || d.detail || JSON.stringify(d));
+  return `: ${String(t).slice(0, 160)}`;
+}
+
 export class KlearlyError extends Error {
   constructor(message, { status = null, body = null, network = false } = {}) {
     super(message);
@@ -93,7 +99,7 @@ export class KlearlyPos {
       const msg =
         res.status === 401 || res.status === 403 ? "Token del commerciante non valido o non configurato nel proxy" :
         res.status === 404 ? "Risorsa non trovata (controlla Terminal ID)" :
-        `Errore Klearly (HTTP ${res.status})`;
+        `Errore Klearly (HTTP ${res.status})${detail(data)}`;
       throw new KlearlyError(msg, { status: res.status, body: data });
     }
     return data;
