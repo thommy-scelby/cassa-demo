@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Cart, PRODUCTS, CATEGORIES } from "../js/cart.js";
-import { ICONS } from "../js/icons.js";
+import { ILLUSTRATIONS } from "../js/illustrations.js";
 import { validate, isConfigured } from "../js/settings.js";
 
-test("tutti gli articoli costano 15 centesimi e hanno categoria e icona", () => {
+test("tutti gli articoli costano 15 centesimi e hanno categoria e illustrazione", () => {
   const cats = new Set(CATEGORIES.map((c) => c.id));
   for (const p of PRODUCTS) {
     assert.equal(p.price, 15, p.id);
     assert.ok(cats.has(p.cat), `categoria di ${p.id}`);
-    assert.match(ICONS[p.id] ?? "", /^<svg /, `icona di ${p.id}`);
+    assert.match(ILLUSTRATIONS[p.id] ?? "", /^<svg /, `illustrazione di ${p.id}`);
   }
 });
 

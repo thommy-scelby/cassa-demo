@@ -137,6 +137,7 @@ export class KlearlyPos {
 
   /** Storno = Create Payment Session con transactionType refund. */
   async void(req, onEvent = () => {}) {
+    if (!req.originalSaleId) return this.#reply(req, "VOID", "ERROR", "Vendita originale non identificata (originalSaleId mancante)");
     return this.#run(req, "refund", "VOID", onEvent);
   }
 
@@ -159,6 +160,7 @@ export class KlearlyPos {
     try {
       onEvent({ stage: "WAIT_CARD", message: "Invio al terminale…" });
       const body = { transactionType, amount: req.amountCents, deviceId: terminalId };
+      if (transactionType === "refund") body.originalSaleId = req.originalSaleId;
       if (transactionType === "sale") {
         if (req.tipCents > 0) body.tip = req.tipCents;
         if (req.discountCents > 0) body.discount = req.discountCents;

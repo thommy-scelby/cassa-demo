@@ -31,9 +31,12 @@ export class PosClient {
     return res;
   }
 
-  async void(req) {
+  async void(req, onEvent) {
     this.#log("ECR → POS", { command: "VOID", ...req });
-    const res = await this.pos.void(req);
+    const res = await this.pos.void(req, (e) => {
+      this.#log("POS (evento)", e);
+      onEvent?.(e);
+    });
     this.#log("POS → ECR", res);
     return res;
   }

@@ -62,10 +62,20 @@ test("mancia e sconto vanno nel body solo se positivi", async () => {
 
 test("storno = Refund sullo stesso endpoint", async () => {
   const { pos, calls } = mk([{ status: 200, body: { paymentId: "R1" } }, { status: 200, body: { status: "Successful" } }]);
-  const res = await pos.void(req);
+  const res = await pos.void({ ...req, originalSaleId: "SALE-1" });
   assert.equal(res.command, "VOID");
   assert.equal(res.result, "APPROVED");
-  assert.equal(JSON.parse(calls[0].body).transactionType, "refund");
+  const b = JSON.parse(calls[0].body);
+  assert.equal(b.transactionType, "refund");
+  assert.equal(b.originalSaleId, "SALE-1");
+  assert.equal(b.amount, req.amountCents);
+});
+
+test("storno senza originalSaleId: errore e nessuna chiamata", async () => {
+  const { pos, calls } = mk([]);
+  const res = await pos.void(req);
+  assert.equal(res.result, "ERROR");
+  assert.equal(calls.length, 0);
 });
 
 test("annullo durante il polling: PUT abort e stato Aborted", async () => {

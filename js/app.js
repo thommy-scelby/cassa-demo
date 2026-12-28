@@ -1,7 +1,7 @@
 import { Cart, PRODUCTS, CATEGORIES, VAT_RATE, eur } from "./cart.js";
 import { PosClient } from "./pos-client.js";
 import { KlearlyPos } from "./klearly-client.js";
-import { ICONS as PRODUCT_ICONS } from "./icons.js";
+import { ILLUSTRATIONS } from "./illustrations.js";
 import { loadSettings, saveSettings, clearSettings, validate, isConfigured, removeLegacyData } from "./settings.js";
 
 const $ = (id) => document.getElementById(id);
@@ -70,7 +70,7 @@ function renderProducts() {
     b.dataset.id = p.id;
     b.style.setProperty("--cat", catColor[p.cat]);
     const ic = Object.assign(document.createElement("span"), { className: "ic" });
-    ic.innerHTML = PRODUCT_ICONS[p.id] ?? ""; // SVG statici definiti in icons.js
+    ic.innerHTML = ILLUSTRATIONS[p.id] ?? ""; // SVG statici definiti in illustrations.js
     b.append(
       ic,
       Object.assign(document.createElement("span"), { className: "n", textContent: p.name }),
@@ -261,7 +261,7 @@ async function startCardPayment() {
     });
     $("term-msg").style.whiteSpace = "pre-line";
     const sale = recordSale("CARD", { pos: res });
-    setTimeout(() => { dlg.close(); showReceipt(sale); }, 1400);
+    setTimeout(() => { dlg.close(); askReview(sale); }, 1400);
   } else {
     setTerminal({ icon: "❌", msg: res.message, card: res.declineCode ? `Codice ${res.declineCode}` : res.paymentId ? `Rif. ${res.paymentId}` : res.result, cls: "ko" });
     $("pay-retry").hidden = false;
@@ -278,6 +278,16 @@ $("pay-abort").addEventListener("click", () => {
   client.abort();
 });
 dlg.addEventListener("cancel", (e) => { if (paying) e.preventDefault(); }); // Esc non chiude durante il pagamento
+
+// ---------- Promemoria recensione (Tap To Review) ----------
+const reviewDlg = $("dlg-review");
+let afterReview = null;
+function askReview(sale) {
+  afterReview = () => showReceipt(sale);
+  reviewDlg.showModal();
+}
+$("review-ok").addEventListener("click", () => reviewDlg.close());
+reviewDlg.addEventListener("close", () => { const f = afterReview; afterReview = null; f?.(); });
 
 // ---------- Ricevuta ----------
 const rdlg = $("dlg-receipt");
