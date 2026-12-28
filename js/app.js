@@ -384,14 +384,22 @@ $("cfg-load").addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "Carico…";
   try {
-    const list = await klearlyPos.listTerminals();
-    sel.replaceChildren(new Option(list.length ? "Scegli un terminale…" : "Nessun terminale trovato", ""));
-    for (const d of list) {
-      const extra = d.name ?? d.deviceName ?? d.serialNumber ?? "";
-      sel.append(new Option(extra ? `${extra} – ${d.deviceId}` : d.deviceId, d.deviceId));
+    const { terminals, raw } = await klearlyPos.listTerminals();
+    sel.replaceChildren(new Option(terminals.length ? "Scegli un terminale…" : "Nessun terminale trovato", ""));
+    for (const d of terminals) {
+      const mark = d.online === true ? "● online" : d.online === false ? "○ offline" : "";
+      const text = [d.label, d.deviceId, mark].filter(Boolean).join(" · ");
+      sel.append(new Option(text, d.deviceId));
     }
     sel.hidden = false;
     showErrors();
+    if (!terminals.length) {
+      const keys = raw && typeof raw === "object" ? Object.keys(raw).join(", ") || "vuoto" : typeof raw;
+      showErrors({ terminalId: `Risposta di Klearly senza terminali riconoscibili (${keys}). Vedi il log nella scheda POS.` });
+    } else if (terminals.length === 1 && !$("cfg-terminal").value.trim()) {
+      $("cfg-terminal").value = terminals[0].deviceId;
+      sel.value = terminals[0].deviceId;
+    }
   } catch (e) {
     showErrors({ terminalId: e.message });
   } finally {

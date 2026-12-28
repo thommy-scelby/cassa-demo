@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { KlearlyPos, DEFAULT_PROXY_URL, KLEARLY_API_URL, normalizeStatus } from "../js/klearly-client.js";
+import { KlearlyPos, DEFAULT_PROXY_URL, KLEARLY_API_URL, normalizeStatus, extractTerminals } from "../js/klearly-client.js";
 
 const settings = { merchantToken: "tok_secret", terminalId: "DEV-1" };
 
@@ -125,7 +125,7 @@ test("timeout: tenta l'annullo e segnala esito non confermato", async () => {
 
 test("elenco terminali e status", async () => {
   const { pos, calls } = mk([{ status: 200, body: [{ deviceId: "DEV-1" }, { deviceId: "DEV-2" }] }]);
-  const list = await pos.listTerminals();
+  const { terminals: list } = await pos.listTerminals();
   assert.equal(list.length, 2);
   assert.equal(calls[0].method, "GET");
 
@@ -186,4 +186,22 @@ test("senza token nelle impostazioni l'header non viene inviato (lo aggiunge il 
   assert.equal((await pos.purchase({ transactionId: "T", amountCents: 1 })).result, "APPROVED");
   for (const c of m.calls) assert.equal("X-Merchant-Token" in c.headers, false);
   assert.deepEqual(JSON.parse(m.calls[0].body), { transactionType: "sale", amount: 1, deviceId: "DEV-1" });
+});
+
+test("elenco terminali: array diretto, oggetto con lista, id numerico, online per primi", async () => {
+  assert.deepEqual(extractTerminals([{ deviceId: "A" }]).map((t) => t.deviceId), ["A"]);
+  assert.deepEqual(extractTerminals({ terminals: [{ deviceId: 1855010742 }] }).map((t) => t.deviceId), ["1855010742"]);
+  assert.deepEqual(extractTerminals({ data: [{ id: "X", name: "Bar" }] }), [{ deviceId: "X", label: "Bar", online: null }]);
+  const l = extractTerminals([{ deviceId: "OFF", status: "Offline" }, { deviceId: "ON", online: true }, { deviceId: "?" }]);
+  assert.deepEqual(l.map((t) => t.deviceId), ["ON", "OFF", "?"]);
+  assert.deepEqual(extractTerminals({ message: "x" }), []);
+  assert.deepEqual(extractTerminals(null), []);
+});
+
+test("listTerminals e status con risposta a oggetto", async () => {
+  const m = mockFetch([{ status: 200, body: { terminals: [{ deviceId: "DEV-1", name: "Cassa 1", status: "online" }] } }, { status: 200, body: { terminals: [{ deviceId: "DEV-1" }] } }]);
+  const pos = new KlearlyPos({ getSettings: () => settings, fetchImpl: m.fn });
+  const r = await pos.listTerminals();
+  assert.equal(r.terminals[0].online, true);
+  assert.equal((await pos.status()).result, "OK");
 });

@@ -29,6 +29,44 @@ function detail(d) {
   return `: ${String(t).slice(0, 160)}`;
 }
 
+/** Cerca l'elenco dei dispositivi: array diretto oppure dentro un oggetto (terminals, devices, data, items…). */
+function findArray(data) {
+  if (Array.isArray(data)) return data;
+  if (data && typeof data === "object") {
+    for (const k of ["terminals", "devices", "data", "items", "results", "content"]) {
+      if (Array.isArray(data[k])) return data[k];
+    }
+    const nested = Object.values(data).find(Array.isArray);
+    if (nested) return nested;
+  }
+  return [];
+}
+
+function onlineFlag(d) {
+  for (const k of ["online", "isOnline", "connected", "isConnected"]) if (typeof d[k] === "boolean") return d[k];
+  const st = d.status ?? d.connectionStatus ?? d.state;
+  if (typeof st === "string") {
+    const l = st.toLowerCase();
+    if (/^(online|connected|active|available|ready)$/.test(l)) return true;
+    if (/(offline|disconnected|inactive|unavailable)/.test(l)) return false;
+  }
+  return null; // non indicato da Klearly
+}
+
+/** Normalizza la risposta di GET /terminals: [{ deviceId, label, online }], online per primi. */
+export function extractTerminals(data) {
+  return findArray(data)
+    .map((d) => {
+      if (typeof d === "string" || typeof d === "number") return { deviceId: String(d), label: "", online: null };
+      const id = d?.deviceId ?? d?.id ?? d?.terminalId ?? d?.serialNumber;
+      if (id == null || id === "") return null;
+      const label = [d.name, d.deviceName, d.label, d.model, d.serialNumber].find((v) => typeof v === "string" && v && v !== String(id)) ?? "";
+      return { deviceId: String(id), label, online: onlineFlag(d) };
+    })
+    .filter(Boolean)
+    .sort((a, b) => (b.online === true) - (a.online === true));
+}
+
 export class KlearlyError extends Error {
   constructor(message, { status = null, body = null, network = false } = {}) {
     super(message);
@@ -108,15 +146,15 @@ export class KlearlyPos {
   /** Elenco dispositivi dell'account. */
   async listTerminals() {
     const data = await this.#request("GET", "/terminals");
-    return Array.isArray(data) ? data : [];
+    return { terminals: extractTerminals(data), raw: data };
   }
 
   // ---------- Interfaccia POS ----------
   async status() {
     try {
       const { terminalId } = this.getSettings();
-      const list = await this.listTerminals();
-      const found = list.some((d) => d.deviceId === terminalId);
+      const { terminals: list } = await this.listTerminals();
+      const found = list.some((d) => d.deviceId === String(terminalId));
       return {
         command: "STATUS",
         result: found ? "OK" : "ERROR",
