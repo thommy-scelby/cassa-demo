@@ -358,7 +358,8 @@ $("cfg-close").addEventListener("click", () => sdlg.close());
 
 $("cfg-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const r = validate({ terminalId: $("cfg-terminal").value });
+  // il terminale scelto dal menu ha la precedenza: l'ID non va riscritto a mano
+  const r = validate({ terminalId: $("cfg-devices").value || $("cfg-terminal").value });
   showErrors(r.errors);
   if (!r.ok) return;
   Object.assign(klearly, r.value);
@@ -408,8 +409,9 @@ $("cfg-load").addEventListener("click", async () => {
   }
 });
 $("cfg-devices").addEventListener("change", (e) => {
-  if (e.target.value) $("cfg-terminal").value = e.target.value;
+  if (e.target.value) { $("cfg-terminal").value = e.target.value; showErrors(); }
 });
+$("cfg-terminal").addEventListener("input", () => { $("cfg-devices").value = ""; }); // se scrivi a mano, vale quello che scrivi
 
 $("btn-clearlog").addEventListener("click", () => (logEl.textContent = ""));
 $("btn-status").addEventListener("click", () => client.status());
