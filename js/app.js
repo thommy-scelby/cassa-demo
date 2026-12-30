@@ -360,8 +360,14 @@ function openSettings() {
 for (const l of LANGS) $("cfg-lang").append(new Option(l.name, l.id));
 $("cfg-lang").value = getLang();
 
+for (const b of document.querySelectorAll(".lang [data-lang]")) {
+  b.addEventListener("click", () => { if (setLang(b.dataset.lang)) applyLanguage(); });
+}
+
 function applyLanguage() {
   applyStatic();
+  $("cfg-lang").value = getLang();
+  for (const b of document.querySelectorAll(".lang [data-lang]")) b.setAttribute("aria-pressed", String(b.dataset.lang === getLang()));
   document.title = "Klearly " + t("app.brand");
   renderCategories();
   renderProducts();
