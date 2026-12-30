@@ -1,3 +1,4 @@
+import { locale } from "./i18n.js";
 // Logica del carrello. Tutti gli importi in centesimi (interi) per evitare errori di arrotondamento.
 // Per ora ogni articolo costa 15 centesimi (minimo accettato da Klearly) (prova su terminale reale).
 
@@ -45,4 +46,4 @@ export class Cart {
 }
 
 export const eur = (cents) =>
-  new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
+  new Intl.NumberFormat(locale(), { style: "currency", currency: "EUR" }).format(cents / 100);

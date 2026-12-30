@@ -12,53 +12,53 @@
 <body>
   <header class="appbar">
     <img class="logo" src="assets/klearly-logo.png" alt="Klearly" width="104" height="29">
-    <span class="brand">Cassa</span>
-    <span class="badge live" title="Pagamenti reali sul terminale Klearly">PRODUZIONE</span>
-    <button id="btn-settings" class="settings-btn" type="button" aria-label="Impostazioni">
-      <span aria-hidden="true">⚙️</span><span class="label">Impostazioni</span>
+    <span class="brand" data-i18n="app.brand">Cassa</span>
+    <span class="badge live" data-i18n="app.live" data-i18n-attr="title:app.live.title" title="Pagamenti reali sul terminale Klearly">PRODUZIONE</span>
+    <button id="btn-settings" class="settings-btn" type="button" data-i18n-attr="aria-label:settings.btn" aria-label="Impostazioni">
+      <span aria-hidden="true">⚙️</span><span class="label" data-i18n="settings.btn">Impostazioni</span>
     </button>
   </header>
 
-  <nav class="nav" role="tablist" aria-label="Sezioni">
-    <button role="tab" data-view="cassa" aria-selected="true"><span class="ico" aria-hidden="true">🧾</span>Cassa</button>
-    <button role="tab" data-view="vendite" aria-selected="false"><span class="ico" aria-hidden="true">📋</span>Vendite</button>
-    <button role="tab" data-view="pos" aria-selected="false"><span class="ico" aria-hidden="true">💳</span>POS</button>
+  <nav class="nav" role="tablist" data-i18n-attr="aria-label:nav.aria" aria-label="Sezioni">
+    <button role="tab" data-view="cassa" aria-selected="true"><span class="ico" aria-hidden="true">🧾</span><span data-i18n="nav.cassa">Cassa</span></button>
+    <button role="tab" data-view="vendite" aria-selected="false"><span class="ico" aria-hidden="true">📋</span><span data-i18n="nav.sales">Vendite</span></button>
+    <button role="tab" data-view="pos" aria-selected="false"><span class="ico" aria-hidden="true">💳</span><span data-i18n="nav.pos">POS</span></button>
   </nav>
 
   <main>
     <!-- CASSA -->
     <section id="view-cassa" class="view cassa">
       <div class="catalog">
-        <input id="search" class="search" type="search" placeholder="Cerca prodotto" autocomplete="off" aria-label="Cerca prodotto">
-        <div id="cats" class="chips" role="group" aria-label="Categorie"></div>
+        <input id="search" class="search" type="search" data-i18n-attr="placeholder:search.ph;aria-label:search.ph" placeholder="Cerca prodotto" autocomplete="off" aria-label="Cerca prodotto">
+        <div id="cats" class="chips" role="group" data-i18n-attr="aria-label:cat.aria" aria-label="Categorie"></div>
         <div id="products" class="products"></div>
-        <p id="no-results" class="muted" hidden>Nessun prodotto trovato.</p>
+        <p id="no-results" class="muted" data-i18n="noresults" hidden>Nessun prodotto trovato.</p>
       </div>
 
       <aside id="order" class="order" aria-labelledby="h-order">
         <div class="order-head">
-          <h2 id="h-order">Ordine</h2>
+          <h2 id="h-order" data-i18n="order">Ordine</h2>
           <span class="spacer"></span>
-          <button id="btn-clear" class="link" type="button">Svuota</button>
-          <button id="order-close" class="link order-close" type="button" aria-label="Chiudi ordine">✕</button>
+          <button id="btn-clear" class="link" type="button" data-i18n="order.clear">Svuota</button>
+          <button id="order-close" class="link order-close" type="button" data-i18n-attr="aria-label:order.close" aria-label="Chiudi ordine">✕</button>
         </div>
         <ul id="lines" class="lines"></ul>
-        <p id="empty" class="muted empty">Tocca un prodotto per aggiungerlo.</p>
+        <p id="empty" class="muted empty" data-i18n="order.empty">Tocca un prodotto per aggiungerlo.</p>
         <dl class="totals">
-          <div><dt>Imponibile</dt><dd id="net">€ 0,00</dd></div>
-          <div><dt>IVA 22%</dt><dd id="vat">€ 0,00</dd></div>
-          <div class="grand"><dt>Totale</dt><dd id="total">€ 0,00</dd></div>
+          <div><dt data-i18n="order.net">Imponibile</dt><dd id="net">€ 0,00</dd></div>
+          <div><dt id="vat-label">IVA 22%</dt><dd id="vat">€ 0,00</dd></div>
+          <div class="grand"><dt data-i18n="order.total">Totale</dt><dd id="total">€ 0,00</dd></div>
         </dl>
         <div class="pay">
-          <button id="btn-cash" class="btn secondary" type="button">Contanti</button>
-          <button id="btn-card" class="btn primary" type="button">Carta</button>
+          <button id="btn-cash" class="btn secondary" type="button" data-i18n="pay.cash">Contanti</button>
+          <button id="btn-card" class="btn primary" type="button" data-i18n="pay.card">Carta</button>
         </div>
       </aside>
 
       <button id="cartbar" class="cartbar" type="button" hidden>
         <span id="cartbar-count">0 articoli</span>
         <strong id="cartbar-total">€ 0,00</strong>
-        <span class="go">Ordine ›</span>
+        <span class="go" data-i18n="cart.go">Ordine ›</span>
       </button>
       <div id="scrim" class="scrim" hidden></div>
     </section>
@@ -66,26 +66,26 @@
     <!-- VENDITE -->
     <section id="view-vendite" class="view" hidden>
       <div class="view-head">
-        <h2>Vendite di oggi</h2>
-        <button id="btn-reset" class="link" type="button">Azzera giornata</button>
+        <h2 data-i18n="sales.title">Vendite di oggi</h2>
+        <button id="btn-reset" class="link" type="button" data-i18n="sales.reset">Azzera giornata</button>
       </div>
       <div id="summary" class="stats"></div>
       <table class="sales-table">
-        <thead><tr><th>Ora</th><th>Rif.</th><th>Metodo</th><th>Importo</th><th>Stato</th><th></th></tr></thead>
+        <thead><tr><th data-i18n="sales.time">Ora</th><th data-i18n="sales.ref">Rif.</th><th data-i18n="sales.method">Metodo</th><th data-i18n="sales.amount">Importo</th><th data-i18n="sales.status">Stato</th><th></th></tr></thead>
         <tbody id="sales-body"></tbody>
       </table>
-      <p id="no-sales" class="muted" hidden>Nessuna vendita registrata.</p>
+      <p id="no-sales" class="muted" data-i18n="sales.none" hidden>Nessuna vendita registrata.</p>
     </section>
 
     <!-- POS -->
     <section id="view-pos" class="view" hidden>
       <div class="card">
-        <h2>Terminale POS <small class="muted">(Klearly · produzione)</small></h2>
-        <p class="pos-term">POS selezionato: <b id="pos-terminal">non configurato</b></p>
-        <button id="btn-status" class="btn ghost" type="button">Verifica stato POS</button>
+        <h2><span data-i18n="pos.title">Terminale POS</span> <small class="muted" data-i18n="pos.env">(Klearly · produzione)</small></h2>
+        <p class="pos-term"><span data-i18n="pos.selected">POS selezionato:</span> <b id="pos-terminal">non configurato</b></p>
+        <button id="btn-status" class="btn ghost" type="button" data-i18n="pos.verify">Verifica stato POS</button>
       </div>
       <div class="card">
-        <div class="view-head"><h3>Log messaggi</h3><button id="btn-clearlog" class="link" type="button">Pulisci</button></div>
+        <div class="view-head"><h3 data-i18n="log.title">Log messaggi</h3><button id="btn-clearlog" class="link" type="button" data-i18n="log.clear">Pulisci</button></div>
         <pre id="log" class="log" aria-live="polite"></pre>
       </div>
     </section>
@@ -94,22 +94,24 @@
   <!-- Impostazioni -->
   <dialog id="dlg-settings">
     <form id="cfg-form" class="settings" autocomplete="off" novalidate>
-      <h2>⚙️ Impostazioni</h2>
+      <h2>⚙️ <span data-i18n="set.title">Impostazioni</span></h2>
       <p id="cfg-status" class="muted"></p>
-      <label>POS per lo scambio importo (Terminal ID)
+      <label for="cfg-lang">Lingua / Taal</label>
+      <select id="cfg-lang" aria-label="Lingua / Taal"></select>
+      <label><span data-i18n="set.pos">POS per lo scambio importo (Terminal ID)</span>
         <span class="with-btn">
-          <input id="cfg-terminal" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="ID del POS">
-          <button type="button" id="cfg-load" class="ghost small">Carica terminali</button>
+          <input id="cfg-terminal" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" data-i18n-attr="placeholder:set.pos.ph" placeholder="ID del POS">
+          <button type="button" id="cfg-load" class="ghost small" data-i18n="set.load">Carica terminali</button>
         </span>
-        <select id="cfg-devices" hidden aria-label="Terminali dell'account"></select>
+        <select id="cfg-devices" hidden data-i18n-attr="aria-label:set.devices" aria-label="Terminali dell'account"></select>
         <small id="err-terminal" class="err"></small>
       </label>
-      <p class="muted small-note">Premi "Carica terminali", scegli il POS dal menu e salva. In alternativa scrivi l'ID a mano. Il POS viene salvato su questo browser.</p>
+      <p class="muted small-note" data-i18n="set.note"></p>
       <div class="cfg-actions">
-        <button type="button" id="cfg-clear" class="ghost">Cancella</button>
+        <button type="button" id="cfg-clear" class="ghost" data-i18n="set.clear">Cancella</button>
         <span class="spacer"></span>
-        <button type="button" id="cfg-close" class="ghost">Chiudi</button>
-        <button type="submit" class="primary">Salva</button>
+        <button type="button" id="cfg-close" class="ghost" data-i18n="set.close">Chiudi</button>
+        <button type="submit" class="primary" data-i18n="set.save">Salva</button>
       </div>
     </form>
   </dialog>
@@ -124,9 +126,9 @@
         <div id="term-card" class="muted"></div>
       </div>
       <div class="term-actions">
-        <button id="pay-abort" class="danger">Annulla</button>
-        <button id="pay-retry" class="primary" hidden>Riprova</button>
-        <button id="pay-close" class="secondary" hidden>Chiudi</button>
+        <button id="pay-abort" class="danger" data-i18n="btn.abort">Annulla</button>
+        <button id="pay-retry" class="primary" data-i18n="btn.retry" hidden>Riprova</button>
+        <button id="pay-close" class="secondary" data-i18n="btn.close" hidden>Chiudi</button>
       </div>
     </div>
   </dialog>
@@ -135,8 +137,8 @@
   <dialog id="dlg-receipt">
     <pre id="receipt" class="receipt"></pre>
     <div class="term-actions">
-      <button id="rcpt-print" class="ghost">Stampa</button>
-      <button id="rcpt-close" class="primary">Chiudi</button>
+      <button id="rcpt-print" class="ghost" data-i18n="btn.print">Stampa</button>
+      <button id="rcpt-close" class="primary" data-i18n="btn.close">Chiudi</button>
     </div>
   </dialog>
 
@@ -148,10 +150,10 @@
         <div class="stars" aria-hidden="true">★★★★★</div>
       </div>
       <div class="review-body">
-        <p class="review-ok">✓ Pagamento completato</p>
-        <h2>Chiedi una recensione al cliente</h2>
-        <p>Invita il cliente a lasciare una recensione con <b>Tap To Review</b> direttamente dal POS.</p>
-        <button id="review-ok" class="primary btn" type="button">Fatto, mostra la ricevuta</button>
+        <p class="review-ok" data-i18n="review.ok">✓ Pagamento completato</p>
+        <h2 data-i18n="review.title">Chiedi una recensione al cliente</h2>
+        <p><span data-i18n="review.a">Invita il cliente a lasciare una recensione con</span> <b>Tap To Review</b> <span data-i18n="review.b">direttamente dal POS.</span></p>
+        <button id="review-ok" class="primary btn" type="button" data-i18n="review.btn">Fatto, mostra la ricevuta</button>
       </div>
     </div>
   </dialog>

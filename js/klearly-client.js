@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 // Client per le API Klearly "POS to App": status(), purchase(req, onEvent), void(req), abort().
 //   status(), purchase(req, onEvent), void(req), abort()
 // Endpoint (documento "Recap integrazione tecnica"):
@@ -125,7 +126,7 @@ export class KlearlyPos {
       this.onHttp({ response: `${method} ${path}`, error: String(e?.message ?? e) });
       const viaProxy = this.baseUrl !== KLEARLY_API_URL;
       throw new KlearlyError(
-        viaProxy ? "Impossibile contattare il proxy Klearly (controlla la connessione)" : "Impossibile contattare Klearly (rete o blocco CORS del browser)",
+        viaProxy ? t("k.net.proxy") : t("k.net.direct"),
         { network: true },
       );
     }
@@ -135,9 +136,9 @@ export class KlearlyPos {
     this.onHttp({ response: `${method} ${path}`, status: res.status, body: data });
     if (!res.ok) {
       const msg =
-        res.status === 401 || res.status === 403 ? "Token del commerciante non valido o non configurato nel proxy" :
-        res.status === 404 ? "Risorsa non trovata (controlla Terminal ID)" :
-        `Errore Klearly (HTTP ${res.status})${detail(data)}`;
+        res.status === 401 || res.status === 403 ? t("k.auth") :
+        res.status === 404 ? t("k.notfound") :
+        `${t("k.http", { status: res.status })}${detail(data)}`;
       throw new KlearlyError(msg, { status: res.status, body: data });
     }
     return data;
@@ -158,7 +159,7 @@ export class KlearlyPos {
       return {
         command: "STATUS",
         result: found ? "OK" : "ERROR",
-        message: found ? "Terminale raggiungibile" : "Terminal ID non presente tra i dispositivi dell'account",
+        message: found ? t("k.term.ok") : t("k.term.missing"),
         mode: "KLEARLY",
         terminalId,
         terminals: list.length,
@@ -175,7 +176,7 @@ export class KlearlyPos {
 
   /** Storno = Create Payment Session con transactionType refund. */
   async void(req, onEvent = () => {}) {
-    if (!req.originalSaleId) return this.#reply(req, "VOID", "ERROR", "Vendita originale non identificata (originalSaleId mancante)");
+    if (!req.originalSaleId) return this.#reply(req, "VOID", "ERROR", t("k.void.missing"));
     return this.#run(req, "refund", "VOID", onEvent);
   }
 
@@ -188,15 +189,15 @@ export class KlearlyPos {
 
   // ---------- Interni ----------
   async #run(req, transactionType, command, onEvent) {
-    if (this.active) return this.#reply(req, command, "BUSY", "Operazione già in corso");
+    if (this.active) return this.#reply(req, command, "BUSY", t("k.busy"));
     const { terminalId } = this.getSettings();
-    if (!terminalId) return this.#reply(req, command, "ERROR", "Terminal ID non configurato");
+    if (!terminalId) return this.#reply(req, command, "ERROR", t("k.noterminal"));
     if (!Number.isInteger(req.amountCents) || req.amountCents <= 0)
-      return this.#reply(req, command, "ERROR", "Importo non valido");
+      return this.#reply(req, command, "ERROR", t("k.badamount"));
 
     this.active = { paymentId: null, aborted: false };
     try {
-      onEvent({ stage: "WAIT_CARD", message: "Invio al terminale…" });
+      onEvent({ stage: "WAIT_CARD", message: t("k.sending") });
       const body = { transactionType, amount: req.amountCents, deviceId: terminalId };
       if (transactionType === "refund") body.originalSaleId = req.originalSaleId;
       if (transactionType === "sale") {
@@ -205,7 +206,7 @@ export class KlearlyPos {
       }
       const created = await this.#request("POST", "/payments/sessions", { body });
       const paymentId = created?.paymentId;
-      if (!paymentId) return this.#reply(req, command, "ERROR", "Risposta senza paymentId", { raw: created });
+      if (!paymentId) return this.#reply(req, command, "ERROR", t("k.nopaymentid"), { raw: created });
       this.active.paymentId = paymentId;
       if (this.active.aborted) await this.#sendAbort(this.active);
       return await this.#poll(req, command, paymentId, onEvent);
@@ -234,7 +235,7 @@ export class KlearlyPos {
         // Errori di autorizzazione: inutile insistere. Errori di rete: si riprova, il pagamento potrebbe essere vivo.
         if (e.status && e.status < 500) throw e;
         if (++consecutiveErrors >= 5)
-          return this.#reply(req, command, "UNKNOWN", "Esito non verificabile: controlla il pagamento sul terminale o in Klearly", { paymentId });
+          return this.#reply(req, command, "UNKNOWN", t("k.unverifiable"), { paymentId });
       }
 
       const status = normalizeStatus(s?.status);
@@ -242,23 +243,23 @@ export class KlearlyPos {
       if (shown && shown !== lastStatus) {
         lastStatus = shown;
         const low = shown.toLowerCase();
-        if (low === "initiated") onEvent({ stage: "WAIT_CARD", message: "Pagamento inviato al terminale" });
-        else if (low === "processing") onEvent({ stage: "READING", message: "Passaggio carta sul POS…" });
-        else if (!status) onEvent({ stage: "AUTHORIZING", message: `Stato: ${shown}` });
+        if (low === "initiated") onEvent({ stage: "WAIT_CARD", message: t("k.sent") });
+        else if (low === "processing") onEvent({ stage: "READING", message: t("k.reading") });
+        else if (!status) onEvent({ stage: "AUTHORIZING", message: t("k.status", { s: shown }) });
       }
       if (status) return this.#final(req, command, paymentId, { ...s, status });
 
       // Annullo accettato da Klearly ma stato finale non ancora arrivato: non restiamo appesi.
       if (active?.abortAckAt && Date.now() - active.abortAckAt > this.abortGraceMs)
-        return this.#reply(req, command, "ABORTED", "Annullamento inviato (stato finale non confermato): controlla sul POS", { paymentId, raw: s });
+        return this.#reply(req, command, "ABORTED", t("k.abort.unconfirmed"), { paymentId, raw: s });
 
       if (graceUntil === null && Date.now() > deadline) {
-        onEvent({ stage: "AUTHORIZING", message: "Nessun esito: annullamento in corso…" });
+        onEvent({ stage: "AUTHORIZING", message: t("k.noresult") });
         await this.#abortRemote(paymentId).catch(() => {});
         graceUntil = Date.now() + 15_000;
       }
       if (graceUntil !== null && Date.now() > graceUntil)
-        return this.#reply(req, command, "TIMEOUT", "Esito non confermato: verifica sul terminale prima di riprovare", { paymentId });
+        return this.#reply(req, command, "TIMEOUT", t("k.timeout"), { paymentId });
 
       await sleep(this.pollMs);
     }
@@ -279,11 +280,11 @@ export class KlearlyPos {
   #final(req, command, paymentId, s) {
     const refund = command === "VOID";
     const map = {
-      Successful: ["APPROVED", refund ? "Storno eseguito" : "Pagamento approvato"],
-      Failed: ["DECLINED", refund ? "Storno rifiutato" : "Transazione rifiutata"],
-      Aborted: ["ABORTED", "Operazione annullata"],
-      FailedInitiating: ["ERROR", "Errore nell'avvio sul terminale: verifica il dispositivo e riprova"],
-      FailedAborting: ["ERROR", "Errore nell'annullamento: verifica lo stato sul dispositivo"],
+      Successful: ["APPROVED", t(refund ? "k.refund.ok" : "k.sale.ok")],
+      Failed: ["DECLINED", t(refund ? "k.refund.declined" : "k.sale.declined")],
+      Aborted: ["ABORTED", t("k.aborted")],
+      FailedInitiating: ["ERROR", t("k.failinit")],
+      FailedAborting: ["ERROR", t("k.failabort")],
     };
     const [result, message] = map[s.status];
     return this.#reply(req, command, result, message, { paymentId, klearlyStatus: s.status, raw: s });

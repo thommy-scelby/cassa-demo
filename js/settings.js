@@ -2,6 +2,8 @@
 // Il token del commerciante NON è qui: sta nel proxy (segreto Cloudflare) e non passa dal browser.
 // Il Terminal ID è salvato sempre nel browser (localStorage).
 
+import { t } from "./i18n.js";
+
 const KEY = "cassa:klearly";
 const LEGACY_KEYS = ["cassa-demo:klearly"]; // versioni precedenti: contenevano anche il token
 
@@ -10,8 +12,8 @@ export const EMPTY = Object.freeze({ terminalId: "" });
 export function validate({ terminalId = "" }) {
   const errors = {};
   const terminal = terminalId.trim();
-  if (!terminal) errors.terminalId = "Inserisci il Terminal ID";
-  else if (/\s/.test(terminal)) errors.terminalId = "Il Terminal ID non può contenere spazi";
+  if (!terminal) errors.terminalId = t("v.required");
+  else if (/\s/.test(terminal)) errors.terminalId = t("v.spaces");
   return { ok: Object.keys(errors).length === 0, errors, value: { terminalId: terminal } };
 }
 

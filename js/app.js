@@ -2,6 +2,7 @@ import { Cart, PRODUCTS, CATEGORIES, VAT_RATE, eur } from "./cart.js";
 import { PosClient } from "./pos-client.js";
 import { KlearlyPos } from "./klearly-client.js";
 import { ILLUSTRATIONS } from "./illustrations.js";
+import { t, setLang, getLang, locale, LANGS, applyStatic } from "./i18n.js";
 import { loadSettings, saveSettings, clearSettings, validate, isConfigured, removeLegacyData } from "./settings.js";
 
 const $ = (id) => document.getElementById(id);
@@ -20,7 +21,7 @@ function onLog({ at, direction, payload }) {
   const cls = direction.startsWith("ECR") ? "out" : direction.includes("evento") || direction === "HTTP" ? "ev" : "in";
   const line = document.createElement("div");
   line.className = cls;
-  line.textContent = `${at.toLocaleTimeString("it-IT")} ${direction}\n${JSON.stringify(payload, null, 1)}\n`;
+  line.textContent = `${at.toLocaleTimeString(locale())} ${direction}\n${JSON.stringify(payload, null, 1)}\n`;
   logEl.append(line);
   logEl.scrollTop = logEl.scrollHeight;
 }
@@ -44,6 +45,7 @@ for (const b of document.querySelectorAll(".nav [data-view]")) b.addEventListene
 
 // ---------- Prodotti, categorie e ricerca ----------
 const productsEl = $("products");
+const pname = (id) => t("prod." + id);
 const catColor = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.color]));
 let activeCat = "all";
 let query = "";
@@ -51,8 +53,8 @@ let query = "";
 function renderCategories() {
   const wrap = $("cats");
   wrap.replaceChildren();
-  for (const c of [{ id: "all", name: "Tutti" }, ...CATEGORIES]) {
-    const b = Object.assign(document.createElement("button"), { type: "button", className: "chip", textContent: c.name });
+  for (const c of [{ id: "all" }, ...CATEGORIES]) {
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "chip", textContent: t("cat." + c.id) });
     b.setAttribute("aria-pressed", String(c.id === activeCat));
     b.addEventListener("click", () => { activeCat = c.id; renderCategories(); renderProducts(); });
     wrap.append(b);
@@ -61,7 +63,7 @@ function renderCategories() {
 
 function renderProducts() {
   const q = query.trim().toLowerCase();
-  const list = PRODUCTS.filter((p) => (activeCat === "all" || p.cat === activeCat) && p.name.toLowerCase().includes(q));
+  const list = PRODUCTS.filter((p) => (activeCat === "all" || p.cat === activeCat) && pname(p.id).toLowerCase().includes(q));
   productsEl.replaceChildren();
   for (const p of list) {
     const b = document.createElement("button");
@@ -73,7 +75,7 @@ function renderProducts() {
     ic.innerHTML = ILLUSTRATIONS[p.id] ?? ""; // SVG statici definiti in illustrations.js
     b.append(
       ic,
-      Object.assign(document.createElement("span"), { className: "n", textContent: p.name }),
+      Object.assign(document.createElement("span"), { className: "n", textContent: pname(p.id) }),
       Object.assign(document.createElement("span"), { className: "p", textContent: eur(p.price) }),
     );
     b.addEventListener("click", () => { cart.add(p.id); renderCart(); });
@@ -105,11 +107,11 @@ function renderCart() {
   ul.replaceChildren();
   for (const i of cart.items()) {
     const li = document.createElement("li");
-    const name = Object.assign(document.createElement("span"), { textContent: i.name });
+    const name = Object.assign(document.createElement("span"), { textContent: pname(i.id) });
     const qty = document.createElement("span");
     qty.className = "qty";
-    const minus = Object.assign(document.createElement("button"), { type: "button", textContent: "−", ariaLabel: `Rimuovi ${i.name}` });
-    const plus = Object.assign(document.createElement("button"), { type: "button", textContent: "+", ariaLabel: `Aggiungi ${i.name}` });
+    const minus = Object.assign(document.createElement("button"), { type: "button", textContent: "−", ariaLabel: t("cart.remove", { name: pname(i.id) }) });
+    const plus = Object.assign(document.createElement("button"), { type: "button", textContent: "+", ariaLabel: t("cart.add", { name: pname(i.id) }) });
     minus.onclick = () => { cart.remove(i.id); renderCart(); };
     plus.onclick = () => { cart.add(i.id); renderCart(); };
     qty.append(minus, document.createTextNode(String(i.qty)), plus);
@@ -118,6 +120,7 @@ function renderCart() {
     ul.append(li);
   }
   $("empty").hidden = !cart.isEmpty;
+  $("vat-label").textContent = t("order.vat", { rate: VAT_RATE });
   $("net").textContent = eur(cart.netCents);
   $("vat").textContent = eur(cart.vatCents);
   $("total").textContent = eur(cart.totalCents);
@@ -126,7 +129,7 @@ function renderCart() {
   // barra riepilogo (telefono)
   const count = cart.items().reduce((n, i) => n + i.qty, 0);
   $("cartbar").hidden = cart.isEmpty;
-  $("cartbar-count").textContent = count === 1 ? "1 articolo" : `${count} articoli`;
+  $("cartbar-count").textContent = count === 1 ? t("cart.one") : t("cart.many", { n: count });
   $("cartbar-total").textContent = eur(cart.totalCents);
   if (cart.isEmpty) closeOrder();
   renderQtyBadges();
@@ -144,7 +147,7 @@ function recordSale(method, extra = {}) {
     ref: nextRef(),
     at: new Date().toISOString(),
     method,
-    items: cart.items().map(({ name, qty, price }) => ({ name, qty, price })),
+    items: cart.items().map(({ id, name, qty, price }) => ({ id, name, qty, price })),
     totalCents: cart.totalCents,
     vatCents: cart.vatCents,
     status: "OK",
@@ -163,13 +166,13 @@ function renderSales() {
   body.replaceChildren();
   for (const s of [...sales].reverse()) {
     const tr = document.createElement("tr");
-    const when = new Date(s.at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+    const when = new Date(s.at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
     const cells = [
-      ["Ora", when],
-      ["Rif.", s.ref],
-      ["Info", `${when} · ${s.ref}`],
-      ["Metodo", s.method === "CARD" ? `Carta ${s.pos?.card?.scheme ?? ""}`.trim() : "Contanti"],
-      ["Importo", eur(s.totalCents)],
+      [t("sales.time"), when],
+      [t("sales.ref"), s.ref],
+      [t("sales.info"), `${when} · ${s.ref}`],
+      [t("sales.method"), s.method === "CARD" ? `${t("sales.card")} ${s.pos?.card?.scheme ?? ""}`.trim() : t("sales.cash")],
+      [t("sales.amount"), eur(s.totalCents)],
     ];
     for (const [label, text] of cells) {
       const td = Object.assign(document.createElement("td"), { textContent: text });
@@ -177,13 +180,13 @@ function renderSales() {
       tr.append(td);
     }
     const st = Object.assign(document.createElement("td"), {
-      textContent: s.status === "OK" ? "Incassato" : "Stornato",
+      textContent: s.status === "OK" ? t("sales.paid") : t("sales.voided"),
       className: s.status === "OK" ? "st-ok" : "st-void",
     });
-    st.dataset.label = "Stato";
+    st.dataset.label = t("sales.status");
     tr.append(st);
     const actions = document.createElement("td");
-    const rb = Object.assign(document.createElement("button"), { type: "button", textContent: "Ricevuta", className: "ghost small" });
+    const rb = Object.assign(document.createElement("button"), { type: "button", textContent: t("sales.receipt"), className: "ghost small" });
     rb.onclick = () => showReceipt(s);
     actions.append(rb);
     tr.append(actions);
@@ -192,7 +195,7 @@ function renderSales() {
   const ok = sales.filter((s) => s.status === "OK");
   const sum = (m) => ok.filter((s) => s.method === m).reduce((t, s) => t + s.totalCents, 0);
   $("summary").replaceChildren(...[
-    ["Carta", sum("CARD")], ["Contanti", sum("CASH")], ["Totale", sum("CARD") + sum("CASH")],
+    [t("sales.card"), sum("CARD")], [t("sales.cash"), sum("CASH")], [t("sales.total"), sum("CARD") + sum("CASH")],
   ].map(([label, cents]) => {
     const d = Object.assign(document.createElement("div"), { className: "stat" });
     d.append(Object.assign(document.createElement("span"), { textContent: label }), Object.assign(document.createElement("strong"), { textContent: eur(cents) }));
@@ -221,7 +224,7 @@ function setTerminal({ icon, msg, card = "", cls = "", pulse = false }) {
 async function startCardPayment() {
   if (cart.isEmpty || paying) return;
   if (!isConfigured(klearly)) {
-    alert("Scegli prima il POS nelle Impostazioni.");
+    alert(t("term.pickpos"));
     return openSettings();
   }
   paying = true;
@@ -234,7 +237,7 @@ async function startCardPayment() {
   $("pay-retry").hidden = true;
   $("pay-close").hidden = true;
   if (!dlg.open) dlg.showModal();
-  setTerminal({ icon: "💳", msg: "Connessione al terminale…", pulse: true });
+  setTerminal({ icon: "💳", msg: t("term.connecting"), pulse: true });
 
   let res;
   try {
@@ -255,15 +258,15 @@ async function startCardPayment() {
   if (res.result === "APPROVED") {
     setTerminal({
       icon: "✅",
-      msg: res.authCode ? `${res.message}\nAutorizzazione ${res.authCode}` : res.message,
-      card: res.card ? `${res.card.scheme} ${res.card.maskedPan}` : res.paymentId ? `Rif. ${res.paymentId}` : "",
+      msg: res.authCode ? `${res.message}\n${t("term.auth", { code: res.authCode })}` : res.message,
+      card: res.card ? `${res.card.scheme} ${res.card.maskedPan}` : res.paymentId ? t("term.ref", { id: res.paymentId }) : "",
       cls: "ok",
     });
     $("term-msg").style.whiteSpace = "pre-line";
     const sale = recordSale("CARD", { pos: res });
     setTimeout(() => { dlg.close(); askReview(sale); }, 1400);
   } else {
-    setTerminal({ icon: "❌", msg: res.message, card: res.declineCode ? `Codice ${res.declineCode}` : res.paymentId ? `Rif. ${res.paymentId}` : res.result, cls: "ko" });
+    setTerminal({ icon: "❌", msg: res.message, card: res.declineCode ? t("term.code", { code: res.declineCode }) : res.paymentId ? t("term.ref", { id: res.paymentId }) : res.result, cls: "ko" });
     $("pay-retry").hidden = false;
     $("pay-close").hidden = false;
   }
@@ -274,7 +277,7 @@ $("pay-retry").addEventListener("click", startCardPayment);
 $("pay-close").addEventListener("click", () => dlg.close());
 $("pay-abort").addEventListener("click", () => {
   $("pay-abort").disabled = true;
-  setTerminal({ icon: "⏳", msg: "Annullamento in corso…", pulse: true });
+  setTerminal({ icon: "⏳", msg: t("term.cancelling"), pulse: true });
   client.abort();
 });
 dlg.addEventListener("cancel", (e) => { if (paying) e.preventDefault(); }); // Esc non chiude durante il pagamento
@@ -295,24 +298,24 @@ function showReceipt(s) {
   const w = 34;
   const row = (l, r) => l + " ".repeat(Math.max(1, w - l.length - r.length)) + r;
   const lines = [
-    "CASSA".padStart(Math.floor((w + 5) / 2)),
+    t("rc.title").padStart(Math.floor((w + t("rc.title").length) / 2)),
     "-".repeat(w),
-    ...s.items.map((i) => row(`${i.qty} x ${i.name}`, eur(i.qty * i.price))),
+    ...s.items.map((i) => row(`${i.qty} x ${i.id ? pname(i.id) : i.name}`, eur(i.qty * i.price))),
     "-".repeat(w),
-    row("TOTALE", eur(s.totalCents)),
-    row(`di cui IVA ${VAT_RATE}%`, eur(s.vatCents)),
+    row(t("rc.total"), eur(s.totalCents)),
+    row(t("rc.vat", { rate: VAT_RATE }), eur(s.vatCents)),
     "",
-    row("Pagamento", s.method === "CARD" ? "CARTA" : "CONTANTI"),
+    row(t("rc.payment"), s.method === "CARD" ? t("rc.card") : t("rc.cash")),
   ];
   if (s.method === "CARD" && s.pos) {
     const c = s.pos.card;
-    if (c) lines.push(row("Circuito", c.scheme), row("Carta", c.maskedPan.slice(-4).padStart(8, "*")), row("Modalità", c.entryMode));
-    if (s.pos.terminalId) lines.push(row("Terminale", String(s.pos.terminalId).slice(-14)));
-    if (s.pos.authCode) lines.push(row("Auth", s.pos.authCode));
+    if (c) lines.push(row(t("rc.scheme"), c.scheme), row(t("rc.cardlabel"), c.maskedPan.slice(-4).padStart(8, "*")), row(t("rc.mode"), c.entryMode));
+    if (s.pos.terminalId) lines.push(row(t("rc.terminal"), String(s.pos.terminalId).slice(-14)));
+    if (s.pos.authCode) lines.push(row(t("rc.auth"), s.pos.authCode));
     if (s.pos.stan) lines.push(row("STAN/RRN", `${s.pos.stan}/${s.pos.rrn}`));
-    if (s.pos.paymentId) lines.push(row("Rif. Klearly", String(s.pos.paymentId).slice(-14)));
+    if (s.pos.paymentId) lines.push(row(t("rc.klearly"), String(s.pos.paymentId).slice(-14)));
   }
-  lines.push("", `${s.ref}  ${new Date(s.at).toLocaleString("it-IT")}`, "", "      DOCUMENTO NON FISCALE");
+  lines.push("", `${s.ref}  ${new Date(s.at).toLocaleString(locale())}`, "", "      " + t("rc.nofiscal"));
   $("receipt").textContent = lines.join("\n");
   rdlg.showModal();
 }
@@ -320,7 +323,7 @@ $("rcpt-close").addEventListener("click", () => rdlg.close());
 $("rcpt-print").addEventListener("click", () => window.print());
 
 $("btn-reset").addEventListener("click", () => {
-  if (!sales.length || !confirm("Azzerare le vendite di oggi?")) return;
+  if (!sales.length || !confirm(t("sales.reset.confirm"))) return;
   sales = [];
   saveSales();
   renderSales();
@@ -334,8 +337,8 @@ const sdlg = $("dlg-settings");
 
 function renderConfigStatus() {
   const ok = isConfigured(klearly);
-  $("cfg-status").textContent = ok ? `✅ POS selezionato: ${klearly.terminalId}` : "⚠️ Scegli il POS su cui inviare i pagamenti";
-  $("pos-terminal").textContent = klearly.terminalId || "non configurato";
+  $("cfg-status").textContent = ok ? t("set.ok", { id: klearly.terminalId }) : t("set.warn");
+  $("pos-terminal").textContent = klearly.terminalId || t("pos.none");
   $("btn-settings").classList.toggle("needs", !ok);
 }
 
@@ -345,6 +348,7 @@ function showErrors(errors = {}) {
 }
 
 function openSettings() {
+  $("cfg-lang").value = getLang();
   $("cfg-terminal").value = klearly.terminalId;
   $("cfg-devices").hidden = true;
   showErrors();
@@ -352,7 +356,25 @@ function openSettings() {
   sdlg.showModal();
 }
 
-renderConfigStatus();
+// ---------- Lingua (italiano / olandese), salvata nel browser ----------
+for (const l of LANGS) $("cfg-lang").append(new Option(l.name, l.id));
+$("cfg-lang").value = getLang();
+
+function applyLanguage() {
+  applyStatic();
+  document.title = "Klearly " + t("app.brand");
+  renderCategories();
+  renderProducts();
+  renderCart();
+  renderSales();
+  renderConfigStatus();
+  $("cfg-devices").hidden = true; // l'elenco caricato era nella lingua precedente: va ricaricato
+}
+$("cfg-lang").addEventListener("change", (e) => {
+  if (setLang(e.target.value)) applyLanguage();
+});
+applyLanguage();
+
 $("btn-settings").addEventListener("click", openSettings);
 $("cfg-close").addEventListener("click", () => sdlg.close());
 
@@ -366,7 +388,7 @@ $("cfg-form").addEventListener("submit", (e) => {
   const stored = saveSettings(r.value);
   renderConfigStatus();
   sdlg.close();
-  if (!stored) alert("Il browser non permette di salvare le impostazioni (navigazione privata?): restano valide solo finché la pagina è aperta.");
+  if (!stored) alert(t("set.nostorage"));
 });
 
 $("cfg-clear").addEventListener("click", () => {
@@ -383,20 +405,20 @@ $("cfg-load").addEventListener("click", async () => {
   const sel = $("cfg-devices");
   const btn = $("cfg-load");
   btn.disabled = true;
-  btn.textContent = "Carico…";
+  btn.textContent = t("set.loading");
   try {
     const { terminals, raw } = await klearlyPos.listTerminals();
-    sel.replaceChildren(new Option(terminals.length ? "Scegli un terminale…" : "Nessun terminale trovato", ""));
+    sel.replaceChildren(new Option(terminals.length ? t("set.pick") : t("set.nodevices"), ""));
     for (const d of terminals) {
-      const mark = d.online === true ? "● online" : d.online === false ? "○ offline" : "";
+      const mark = d.online === true ? `● ${t("set.online")}` : d.online === false ? `○ ${t("set.offline")}` : "";
       const text = [d.label, d.deviceId, mark].filter(Boolean).join(" · ");
       sel.append(new Option(text, d.deviceId));
     }
     sel.hidden = false;
     showErrors();
     if (!terminals.length) {
-      const keys = raw && typeof raw === "object" ? Object.keys(raw).join(", ") || "vuoto" : typeof raw;
-      showErrors({ terminalId: `Risposta di Klearly senza terminali riconoscibili (${keys}). Vedi il log nella scheda POS.` });
+      const keys = raw && typeof raw === "object" ? Object.keys(raw).join(", ") || t("set.empty") : typeof raw;
+      showErrors({ terminalId: t("set.unrecognized", { keys }) });
     } else if (terminals.length === 1 && !$("cfg-terminal").value.trim()) {
       $("cfg-terminal").value = terminals[0].deviceId;
       sel.value = terminals[0].deviceId;
@@ -405,7 +427,7 @@ $("cfg-load").addEventListener("click", async () => {
     showErrors({ terminalId: e.message });
   } finally {
     btn.disabled = false;
-    btn.textContent = "Carica terminali";
+    btn.textContent = t("set.load");
   }
 });
 $("cfg-devices").addEventListener("change", (e) => {
